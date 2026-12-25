@@ -1,0 +1,401 @@
+# What the taint tracker looks for.
+#
+# Patterns run against expressions with whitespace removed and `->`, `::` and
+# `?.` written as `.`; so `$request->input('x')` is seen as `$request.input('x')`.
+#
+# sinks:
+#   class   entry in `classes`                 call    regex on `receiver.method`
+#   arg     position, "any", "recv" or         kw      keyword names for the same argument
+#           "script": what follows `sh -c`
+#   recv    receiver that marks this API       text    or: literal text around the value (sql, html)
+#   needs   literal text that is required      args    regex the whole argument list must match
+#   unless  regex that makes the call safe     node    syntax node types the argument must have
+#   origin  "structured" (value may be an object) or "!structured"
+#   assign  regex on the left side of an assignment, instead of `call`
+
+classes:
+  sql:
+    title: SQL built from {source}
+    cwe: CWE-89
+    lens: injection
+    cvss: AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H
+    impact: An attacker can read or change any data this database account can reach.
+    fix: Pass the value as a bound parameter. For identifiers such as a sort column, map the input to a fixed list of names.
+  command:
+    title: Shell command built from {source}
+    cwe: CWE-78
+    lens: injection
+    cvss: AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H
+    impact: An attacker can run commands as the service account.
+    fix: Call the program directly with an argument list and no shell, and check the value against an allowlist.
+  code:
+    title: Code executed from {source}
+    cwe: CWE-94
+    lens: injection
+    cvss: AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H
+    impact: An attacker can run code inside the application.
+    fix: Do not evaluate input. Map it to a fixed set of operations, or parse it as data.
+  template:
+    title: Template compiled from {source}
+    cwe: CWE-1336
+    lens: injection
+    cvss: AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H
+    impact: Template syntax in the input runs on the server and usually leads to code execution.
+    fix: Keep templates in files and pass the value in as a variable.
+  deserialize:
+    title: Unsafe deserialisation of {source}
+    cwe: CWE-502
+    lens: injection
+    cvss: AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H
+    impact: A crafted payload can run code while it is being decoded.
+    fix: Use a data-only format such as JSON and validate it against a schema.
+  nosql:
+    title: Database query object taken from {source}
+    cwe: CWE-943
+    lens: injection
+    cvss: AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N
+    impact: 'Operators such as {"$ne": null} in the input change the query, which can bypass login checks.'
+    fix: Convert the value to the expected type (for example String(value)) or validate it with a schema first.
+  ldap:
+    title: LDAP filter built from {source}
+    cwe: CWE-90
+    lens: injection
+    cvss: AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N
+    impact: An attacker can widen the search and read or impersonate other directory entries.
+    fix: Escape the value with the library's filter escaping function.
+  xpath:
+    title: XPath expression built from {source}
+    cwe: CWE-643
+    lens: injection
+    cvss: AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N
+    impact: An attacker can change which nodes are selected and read data they should not see.
+    fix: Use XPath variables instead of building the expression as text.
+  regex:
+    title: Regular expression built from {source}
+    cwe: CWE-1333
+    lens: reliability
+    cvss: AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L
+    impact: A crafted pattern can keep a CPU core busy for minutes.
+    fix: Escape the value before using it in a pattern, or match it as plain text.
+  path:
+    title: File path taken from {source}
+    cwe: CWE-22
+    lens: files-network
+    cvss: AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N
+    impact: With ../ or an absolute path an attacker can reach files outside the intended folder.
+    fix: Resolve the final path and check that it is still inside the allowed folder, or look files up by id.
+  ssrf:
+    title: Server-side request to a URL from {source}
+    cwe: CWE-918
+    lens: files-network
+    cvss: AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:N/A:N
+    impact: An attacker can make the server call internal services, including cloud metadata endpoints.
+    fix: Allow only known hosts, resolve the name once, reject private addresses, and do not follow redirects.
+  redirect:
+    title: Redirect target taken from {source}
+    cwe: CWE-601
+    lens: files-network
+    cvss: AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:L/A:N
+    impact: A link on your domain can send people to a phishing page.
+    fix: Allow only relative paths or a fixed list of hosts.
+  xss:
+    title: HTML built from {source} without escaping
+    cwe: CWE-79
+    lens: client
+    cvss: AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N
+    impact: Script in the input runs in another user's session.
+    fix: Render through an auto-escaping template, or set text instead of HTML.
+  proto:
+    title: Recursive merge of {source}
+    cwe: CWE-1321
+    lens: client
+    cvss: AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:L
+    impact: A "__proto__" key in the input can change every object in the process.
+    fix: Merge only known keys, or validate the input with a schema that rejects unknown keys.
+
+# Values that cannot carry an attack, whatever they came from.
+clean_calls: >-
+  (?:^|\.)(?:int|float|bool|len|ord|abs|round|sum|parseInt|parseFloat|Number|BigInt|Boolean|intval|floatval|boolval|
+  count|strlen|sizeof|to_i|to_f|isdigit|isalnum|isnumeric|isdecimal|isinstance|startswith|endswith|startsWith|endsWith|
+  includes|contains|Contains|indexOf|equals|equalsIgnoreCase|isEmpty|hasOwnProperty|test|is_numeric|in_array|exists|
+  compare_digest|timingSafeEqual|hexdigest|digest|md5|sha1|sha256|sha512|createHash|parseLong|Atoi|ParseInt|ParseBool|
+  ParseFloat|ParseUint|TryParse|fromString|UUID|uuid4|uuid\.UUID|ObjectId|uuid\.Parse|Guid\.Parse|int\.Parse|long\.Parse|
+  Integer\.valueOf|Long\.valueOf|LocalDate\.parse|strtotime|safeParse|bcrypt\.\w+|hashpw|generate_password_hash|
+  password_hash|HasPrefix|HasSuffix|ContainsAny|MatchString|is_file|is_dir|file_exists|size|length|bytesize)$
+
+# Makes a value safe for one class only.
+clean_for:
+  sql: '(?:^|\.)(?:escape|escapeId|quote|quote_ident|quote_name|mysqli?_real_escape_string|real_escape_string|pg_escape_\w+|sanitize_sql\w*|literal|esc_sql|quoteIdentifier|QuoteIdentifier)$'
+  command: '(?:^|\.)(?:shlex\.quote|quote|escapeshellarg|escapeshellcmd|Shellwords\.escape|shellescape|shell_quote\.quote)$'
+  path: '(?:^|\.)(?:secure_filename|safe_join|basename|Base|GetFileName|getFileName|getName|GetRandomFileName|sanitize_file_name|sanitizeFilename|filenamify)$'
+  xss: '(?:^|\.)(?:escape|escape_once|html_escape|escapeHtml\d?|escapeHTML|EscapeString|HTMLEscapeString|htmlspecialchars|htmlentities|strip_tags|clean|sanitize|sanitizeHtml|sanitize_text_field|esc_html|esc_attr|esc_url|encodeURIComponent|encodeURI|quote|quote_plus|urlencode|HtmlEncode|UrlEncode|forHtml|forHtmlAttribute|forJavaScript|htmlEscape|createElement|h|dumps|stringify|json_encode|jsonify|Marshal|to_json|createTextNode|QueryEscape|PathEscape)$'
+  regex: '(?:^|\.)(?:re\.escape|escapeRegExp|escapeStringRegexp|preg_quote|Regexp\.escape|Regex\.Escape|QuoteMeta|Pattern\.quote)$'
+  ldap: '(?:^|\.)(?:escape_filter_chars|escapeLDAPSearchFilter|ldap_escape|EscapeFilter|encodeForLDAP|filter_format)$'
+  redirect: '(?:^|\.)(?:url_for|reverse|url_has_allowed_host_and_scheme|is_safe_url|LocalRedirect|route|quote|quote_plus|encodeURIComponent|\w+_path|\w+_url)$'
+  ssrf: '(?:^|\.)(?:url_for|reverse|encodeURIComponent|quote|quote_plus|QueryEscape|PathEscape|urlencode)$'
+  nosql: '(?:^|\.)(?:String|str|toString|parse|validate|validateSync|sanitize|to_s|strval)$'
+  proto: '(?:^|\.)(?:parse|validate|validateSync|pick|JSON\.parse\(JSON\.stringify)$'
+
+python:
+  sources:
+    - match: '(?:\w+\.)*?(?:request|req)\.(?:json|get_json|data|body)\b'
+      label: the request body
+      structured: true
+    - match: '(?:\w+\.)*?(?:request|req)\.(?:args|form|values|GET|POST|query_params|query_string|params|path_params|query|match_info|rel_url|full_path|get_data|stream|text)\b'
+      label: a request parameter
+    - match: '(?:\w+\.)*?(?:request|req)\.(?:headers|META|cookies|COOKIES|files|FILES)\b'
+      label: a request header, cookie or upload
+    - match: 'self\.(?:get_argument|get_query_argument|get_body_argument|get_arguments)\b'
+      label: a request parameter
+    - match: 'event(?:\.get\(|\[)["''](?:body|queryStringParameters|pathParameters|headers|rawPath|rawQueryString)["'']'
+      label: a request field
+    - match: '\w[\w.]*\.choices\[\d+\]\.(?:message|delta)\.content|\w[\w.]*\.content\[\d+\]\.text|\w[\w.]*\.output_text\b'
+      label: model output
+  handlers:
+    - markers: '@\s*[\w.]+\.(?:route|get|post|put|patch|delete|websocket|api_route)\('
+      skip: ':\s*(?:Optional\[)?(?:int|float|bool|UUID|uuid\.UUID|date|datetime|Decimal|Literal|[A-Z]\w*(?:Session|Request|Response|Service|Settings|Tasks|WebSocket|Repository|Client))\b|Depends\(|Security\(|^(?:self|cls|request|req|db|session|ws|websocket|response)\b'
+      label: a request parameter
+    - markers: '@\s*\w+\.(?:tool|resource|call_tool)\b'
+      skip: ':\s*(?:int|float|bool|Context)\b|^(?:self|cls|ctx|context)\b'
+      label: a tool argument chosen by a model
+  sinks:
+    - {class: sql, call: '(?:^|\.)(?:execute|executemany|executescript|fetch|fetchrow|fetchval|fetch_all|fetch_one)$', arg: 0, kw: [sql, statement, query, operation], recv: '(?i)(?:^|[._])(?:cur|cursor|curs|conn|connection|db|database|engine|session|tx|transaction|pool|sqlite\w*|c)(?:\(\))?$', text: sql}
+    - {class: sql, call: '(?:^|\.)(?:raw|extra|RawSQL|execute_sql|read_sql|read_sql_query)$', arg: 0, kw: [sql, where]}
+    - {class: sql, call: '(?:^|\.)text$', arg: 0, needs: sql}
+    - {class: command, call: '^(?:os\.(?:system|popen)|commands\.getoutput|subprocess\.(?:getoutput|getstatusoutput)|asyncio\.create_subprocess_shell)$', arg: 0}
+    - {class: command, call: '^(?:subprocess\.|sp\.)?(?:run|call|check_call|check_output|Popen)$', arg: 0, kw: [args], args: 'shell=True'}
+    - {class: command, call: '^(?:subprocess\.|sp\.)?(?:run|call|check_call|check_output|Popen)$|^asyncio\.create_subprocess_exec$', arg: script, args: '(?i)["''](?:[\w./-]*/)?(?:sh|bash|zsh|dash|ash|ksh|cmd|cmd\.exe|powershell|pwsh)["''](?:,(?:\*\[)?|\]\+\[)(?:["''](?:[-/+][^"'']*|pipefail)["''],)*["''](?:-\w*c|/c|-Command)["'']'}
+    - {class: command, call: '\.(?:exec_command|send_command)$', arg: 0}
+    - {class: code, call: '^(?:builtins\.)?(?:eval|exec|compile|__import__)$', arg: 0}
+    - {class: code, call: '^importlib\.import_module$', arg: 0}
+    - {class: deserialize, call: '^(?:c?[pP]ickle|_pickle|dill|cloudpickle|marshal|jsonpickle|shelve)\.(?:loads?|decode|open|Unpickler)$|^(?:pd|pandas)\.read_pickle$|^joblib\.load$', arg: 0}
+    - {class: deserialize, call: '^yaml\.(?:load|load_all|unsafe_load|unsafe_load_all|full_load)$', arg: 0, unless: '(?:Safe|CSafe|Base)Loader'}
+    - {class: deserialize, call: '^torch\.load$', arg: 0, unless: 'weights_only=True'}
+    - {class: template, call: '(?:^|\.)render_template_string$|^(?:jinja2\.|mako\.template\.)?Template$|\.from_string$', arg: 0, kw: [source]}
+    - {class: path, call: '^(?:io\.|codecs\.|aiofiles\.|tarfile\.|zipfile\.)?open$', arg: 0, kw: [file, name]}
+    - {class: path, call: '^(?:os\.(?:remove|unlink|rename|replace|rmdir|removedirs|makedirs|mkdir|listdir|scandir|startfile|chmod)|shutil\.(?:copy|copy2|copyfile|copytree|move|rmtree))$', arg: any}
+    - {class: path, call: '(?:^|\.)(?:send_file|FileResponse)$', arg: 0, kw: [path]}
+    - {class: path, call: '\.(?:read_text|read_bytes|write_text|write_bytes|unlink|rmdir|iterdir)$', arg: recv}
+    - {class: ssrf, call: '^(?:requests|httpx)\.(?:get|post|put|patch|delete|head|options)$', arg: 0, kw: [url]}
+    - {class: ssrf, call: '^(?:requests|httpx)\.(?:request|stream)$', arg: 1, kw: [url]}
+    - {class: ssrf, call: '(?i:session|client|http)\.(?:get|post|put|patch|delete|head)$', arg: 0, kw: [url], needs: url}
+    - {class: ssrf, call: '(?i:session|client|http)\.(?:request|stream)$', arg: 1, kw: [url], needs: url}
+    - {class: ssrf, call: '(?i:http)\.request$', arg: 0, kw: [uri], needs: url}   # httplib2; the method that others expect there is a constant
+    - {class: ssrf, call: '^(?:urllib\.request\.|urllib2\.)?(?:urlopen|urlretrieve)$|^urllib\.request\.Request$', arg: 0, kw: [url]}
+    - {class: redirect, call: '(?:^|\.)(?:redirect|HttpResponseRedirect|HttpResponsePermanentRedirect|RedirectResponse)$', arg: 0, kw: [location, url]}
+    - {class: xss, call: '(?:^|\.)(?:Markup|mark_safe|SafeString|HTMLResponse)$', arg: 0, kw: [content]}
+    - {class: xss, call: '(?:^|\.)(?:HttpResponse|make_response|Response)$', arg: 0, needs: html}
+    - {class: nosql, call: '\.(?:find|find_one|find_one_and_update|update_one|update_many|delete_one|delete_many|count_documents|aggregate)$', arg: 0, origin: structured}
+    - {class: ldap, call: '\.(?:search|search_s|search_ext|search_ext_s)$', arg: any, needs: ldap}
+    - {class: xpath, call: '\.xpath$', arg: 0}
+    - {class: regex, call: '^re\.(?:compile|match|search|fullmatch|findall|finditer|sub|split)$', arg: 0}
+  returns:
+    - {class: xss, needs: html, markers: '@\s*[\w.]+\.(?:route|get|post|put|patch|delete)\('}
+
+js:
+  sources:
+    - match: '(?:\w+\.)*?(?:req|request|ctx\.request)\.(?:body|rawBody|payload)\b|(?:\w+\.)*?(?:req|request)\.(?:json|formData|parseBody)\('
+      label: the request body
+      structured: true
+    - match: '(?:\w+\.)*?req\.query\b|(?:ctx|request)\.query\b'
+      label: a query parameter
+      structured: true
+    - match: '(?:\w+\.)*?(?:req|request)\.(?:params|url|originalUrl|path|nextUrl|text|param)\b|ctx\.params\b|c\.req\.(?:query|param|header|text)\b'
+      label: a request parameter
+    - match: '(?:\w+\.)*?(?:req|request|ctx)\.(?:headers|cookies|signedCookies|files?|hostname)\b|req\.(?:get|header)\('
+      label: a request header, cookie or upload
+    - match: '(?:window\.|document\.|self\.|globalThis\.)?location\.(?:hash|search|href|pathname)\b|document\.(?:URL|documentURI|referrer|baseURI)\b|window\.name\b'
+      label: the page address
+      page: true
+    - match: '(?:\w+\.)*(?:searchParams|urlParams|URLSearchParams)\.get\b|(?:\$?route|router)\.(?:query|params)\b|useSearchParams\(|useParams\('
+      label: a URL parameter
+      page: true
+    - match: 'event\.(?:body|queryStringParameters|pathParameters|headers|rawPath)\b'
+      label: a request field
+    - match: '[\w.]+\.choices\[\d+\]\.(?:message|delta)\.content|[\w.]+\.content\[\d+\]\.text\b|[\w.]+\.output_text\b'
+      label: model output
+  handlers:
+    - markers: 'addEventListener\(["'']message["'']|onmessage'
+      label: a cross-window message
+      page: true
+    - markers: '^(?:socket|ws|wss|client|conn\w*|io)\.on\(["''](?!connect|disconnect|error|close|open)'
+      label: a socket message
+      structured: true
+    - markers: '\.(?:registerTool|tool)\('
+      skip: '^(?:extra|ctx|context)\b'
+      label: a tool argument chosen by a model
+    - param: '@(?:Body|Query|Param|Headers|UploadedFile|RawBody)\('
+      label: a request parameter
+      structured: true
+    - markers: '\.(?:get|post|put|patch|delete|all|use)\(["''`]/'
+      only: '^\{?\s*(?:body|query|params)\b'
+      label: a request parameter
+      structured: true
+  sinks:
+    - {class: sql, call: '(?:^|\.)(?:\$queryRawUnsafe|\$executeRawUnsafe|whereRaw|orWhereRaw|orderByRaw|havingRaw|selectRaw|joinRaw|fromRaw|groupByRaw|Prisma\.raw|sql\.raw|sequelize\.literal|knex\.raw)$', arg: 0}
+    - {class: sql, call: '(?:^|\.)(?:query|execute|raw|unsafe|queryAsync|manyOrNone|oneOrNone|one|many|none|any)$', arg: 0, recv: '(?i)(?:^|[._])(?:db|database|conn|connection|pool|client|pg|mysql|sql|sequelize|knex|trx|tx|cursor|dataSource|queryRunner|entityManager)$', text: sql}
+    - {class: sql, call: '\.(?:all|get|run|exec|each|prepare)$', arg: 0, needs: sql}
+    - {class: command, call: '^(?:child_process\.|cp\.|childProcess\.|shell\.|shelljs\.)?(?:exec|execSync|execAsync|execPromise)$', arg: 0}
+    - {class: command, call: '^(?:child_process\.|cp\.|childProcess\.)?(?:spawn|spawnSync|execFile|execFileSync)$', arg: any, args: 'shell:true'}
+    - {class: command, call: '^(?:child_process\.|cp\.|childProcess\.)?(?:spawn|spawnSync|execFile|execFileSync)$', arg: script, args: '(?i)^\(["''`](?:[\w./-]*/)?(?:sh|bash|zsh|dash|ash|ksh|cmd|cmd\.exe|powershell|pwsh)["''`],\[(?:\.\.\.\[)?(?:["''`](?:[-/+][^"''`]*|pipefail)["''`],)*["''`](?:-\w*c|/c|-Command)["''`]'}
+    - {class: code, call: '^(?:window\.|globalThis\.)?eval$|^new Function$|^Function$|^vm\.(?:runIn\w+|compileFunction)$|^new vm\.Script$', arg: any}
+    - {class: code, call: '^(?:require|import)$', arg: 0}
+    - {class: path, call: '(?:^|\.)(?:fs|fsp|fse|fsPromises|promises)\.(?:readFile|readFileSync|createReadStream|writeFile|writeFileSync|createWriteStream|appendFile|appendFileSync|unlink|unlinkSync|rm|rmSync|rmdir|readdir|readdirSync|rename|copyFile|copyFileSync|open|openSync|mkdir|remove|move|copy|outputFile|readJson)$', arg: any}
+    - {class: path, call: '^(?:readFile|readFileSync|createReadStream|writeFile|writeFileSync|createWriteStream|unlink|unlinkSync)$', arg: 0}
+    - {class: path, call: '\.(?:sendFile|sendfile|download)$', arg: 0, unless: 'root:', recv: '^(?:res|response|reply)\b'}
+    - {class: ssrf, call: '^(?:fetch|axios|got|request|needle|superagent|nodeFetch|ky|undici\.(?:fetch|request))$', arg: 0, page: false}
+    - {class: ssrf, call: '^(?:axios|got|request|superagent|needle|https?|undici|ky)\.(?:get|post|put|patch|delete|head|request|options)$', arg: 0, page: false}
+    - {class: redirect, call: '^(?:res|response|reply|ctx|NextResponse|Response)(?:\.status\(\d+\))?\.redirect$', arg: any}
+    - {class: redirect, call: '^(?:window\.|document\.)?location\.(?:assign|replace)$|^window\.open$', arg: 0}
+    - {class: redirect, assign: '^(?:window\.|document\.|self\.|top\.)?location(?:\.href)?$'}
+    - {class: xss, call: '^(?:res|response|reply|resp)(?:\.(?:status|type|set|header|setHeader|code)\([^)]*\))*\.(?:send|write|end)$', arg: 0, origin: '!structured', text: html}
+    - {class: xss, call: '^document\.(?:write|writeln)$|\.createContextualFragment$', arg: 0}
+    - {class: xss, call: '\.insertAdjacentHTML$', arg: 1}
+    - {class: xss, call: '^(?:\$|jQuery)(?:\(.*\))?\.?.*\.(?:html|append|prepend|after|before)$', arg: 0, needs: html}
+    - {class: xss, call: '^\$\(.*\)\.html$', arg: 0}
+    - {class: xss, assign: '\.(?:innerHTML|outerHTML|srcdoc)$|^__html$'}
+    - {class: nosql, call: '\.(?:find|findOne|findOneAndUpdate|findOneAndDelete|updateOne|updateMany|deleteOne|deleteMany|countDocuments|exists|where)$', arg: 0, origin: structured, node: [object, member_expression]}
+    - {class: template, call: '^(?:ejs|pug|[hH]andlebars|nunjucks|_|lodash|[mM]ustache|eta|Eta|doT)\.(?:render|compile|renderString|template)$', arg: 0}
+    - {class: deserialize, call: '(?:^|\.)unserialize$|^v8\.deserialize$', arg: 0}
+    - {class: regex, call: '^new RegExp$|^RegExp$', arg: 0}
+    - {class: proto, call: '^(?:_|lodash)\.(?:merge|mergeWith|defaultsDeep|setWith|zipObjectDeep)$|^(?:merge|deepmerge|extend|defaultsDeep)$', arg: any, origin: structured}
+
+java:
+  sources:
+    - match: '(?:\w+\.)*?(?i:request|req|httpRequest|servletRequest|httpServletRequest)\.(?:getParameter|getParameterValues|getParameterMap|getQueryString|getPathInfo|getRequestURI|getRequestURL|getInputStream|getReader|getPart|getParts)\b'
+      label: a request parameter
+    - match: '(?:\w+\.)*?(?i:request|req|httpRequest|servletRequest|httpServletRequest)\.(?:getHeader|getHeaders|getCookies)\b'
+      label: a request header or cookie
+  handlers:
+    - param: '@(?:RequestParam|PathVariable|RequestBody|RequestHeader|CookieValue|RequestPart|ModelAttribute|QueryParam|PathParam|FormParam|HeaderParam|CookieParam)\b'
+      skip: '\b(?:int|long|short|Integer|Long|Short|boolean|Boolean|UUID|BigDecimal|LocalDate|LocalDateTime|Instant|double|Double)\s+\w+$'
+      label: a request parameter
+  sinks:
+    - {class: sql, call: '\.(?:executeQuery|executeUpdate|executeLargeUpdate|execute|addBatch|prepareStatement|prepareCall|createQuery|createNativeQuery|createSQLQuery|queryForObject|queryForList|queryForMap|queryForRowSet|query|update|batchUpdate)$', arg: 0, recv: '(?i)(?:stmt|statement|conn|connection|jdbc\w*|entityManager|em|session|db|database)(?:\(\))?$', text: sql}
+    - {class: command, call: 'getRuntime\(\)\.exec$|(?i:runtime)\.exec$|^new ProcessBuilder$|\.command$', arg: any}
+    - {class: code, call: '(?i:engine|shell|interpreter)\.(?:eval|evaluate)$|\.parseExpression$|^(?:Ognl|MVEL|OGNL)\.\w+$', arg: 0}
+    - {class: deserialize, call: '^new (?:ObjectInputStream|XMLDecoder)$|\.fromXML$', arg: 0}
+    - {class: path, call: '^new (?:java\.io\.)?(?:File|FileInputStream|FileOutputStream|FileReader|FileWriter|RandomAccessFile|FileSystemResource)$', arg: any}
+    - {class: path, call: '^(?:Paths\.get|Path\.of|Files\.(?:newInputStream|newOutputStream|readAllBytes|readString|readAllLines|delete|deleteIfExists|copy|move|write|writeString|lines))$', arg: any}
+    - {class: ssrf, call: '^new URL$|^URI\.create$|(?i:restTemplate)\.(?:getForObject|getForEntity|postForObject|postForEntity|exchange|execute)$|(?i:webClient).*\.uri$', arg: 0}
+    - {class: redirect, call: '\.sendRedirect$|^new RedirectView$', arg: 0}
+    - {class: xss, call: 'getWriter\(\)\.(?:print|println|write|append|printf|format)$|^(?:out|writer|pw)\.(?:print|println|write|printf)$', arg: any}
+    - {class: xpath, call: '(?i:xpath)\.(?:evaluate|compile)$', arg: 0}
+    - {class: ldap, call: '(?i:ctx|ldap\w*|dirContext)\.search$', arg: any, needs: ldap}
+    - {class: template, call: '^Velocity\.evaluate$', arg: any}
+    - {class: regex, call: '^Pattern\.compile$', arg: 0}
+  returns:
+    - {class: redirect, prefix: 'redirect:'}
+
+go:
+  sources:
+    - match: '(?:\w+\.)*?(?:r|req|request)\.(?:URL|FormValue|PostFormValue|Form|PostForm|PathValue|MultipartForm|FormFile|RequestURI|Body)\b'
+      label: a request parameter
+    - match: '(?:\w+\.)*?(?:r|req|request)\.(?:Header|Cookie|Cookies|Referer|UserAgent|Host)\b'
+      label: a request header or cookie
+    - match: '(?:c|ctx|gc|ec)\.(?:Query|DefaultQuery|Param|Params|PostForm|DefaultPostForm|GetHeader|GetRawData|QueryParam|QueryParams|FormValue|QueryArray|BodyRaw|FormFile)\b'
+      label: a request parameter
+    - match: 'chi\.URLParam\(|mux\.Vars\('
+      label: a request parameter
+  outputs: '(?:^|\.)(?:Decode|Bind|BindJSON|ShouldBind|ShouldBindJSON|ShouldBindQuery|BodyParser|QueryParser|Unmarshal)$'
+  sinks:
+    - {class: sql, call: '\.(?:Query|QueryRow|Exec|Prepare|Raw|MustExec|Queryx|QueryRowx|NamedExec|NamedQuery)$', arg: 0, recv: '(?i)(?:^|[._])(?:db|tx|conn|pool|stmt|sql\w*|gorm)$', text: sql}
+    - {class: sql, call: '\.(?:QueryContext|QueryRowContext|ExecContext|PrepareContext|QueryxContext)$|(?i:db|tx)\.(?:Select|Get)$', arg: 1}
+    - {class: sql, call: '\.(?:Where|Order|Having|Group|Joins|Or|Not)$', arg: 0, needs: sql}
+    - {class: command, call: '^exec\.Command$', arg: 0}
+    - {class: command, call: '^exec\.CommandContext$', arg: 1}
+    - {class: command, call: '^exec\.Command(?:Context)?$', arg: any, args: '"(?:/bin/|/usr/bin/)?(?:sh|bash|zsh|cmd|cmd\.exe|powershell|pwsh)"'}
+    - {class: path, call: '^(?:os|ioutil)\.(?:Open|OpenFile|Create|ReadFile|WriteFile|Remove|RemoveAll|Mkdir|MkdirAll|Rename|ReadDir)$', arg: any}
+    - {class: path, call: '^http\.ServeFile$', arg: 2}
+    - {class: ssrf, call: '(?:^http|(?i:client))\.(?:Get|Head|Post|PostForm)$', arg: 0}
+    - {class: ssrf, call: '^http\.NewRequest$', arg: 1}
+    - {class: ssrf, call: '^http\.NewRequestWithContext$', arg: 2}
+    - {class: redirect, call: '^http\.Redirect$', arg: 2}
+    - {class: redirect, call: '^(?:c|ctx)\.Redirect$', arg: any}
+    - {class: xss, call: '^template\.(?:HTML|JS|JSStr|HTMLAttr|URL)$', arg: 0}
+    - {class: xss, call: '^fmt\.Fprint(?:f|ln)?$|^io\.WriteString$|^w\.Write$', arg: any, needs: html}
+    - {class: xss, call: '^fmt\.Fprintf$', arg: any, args: '["`][^"`]*<[A-Za-z!/][^"`]*%[sv]'}
+    - {class: regex, call: '^regexp\.(?:Compile|MustCompile|MatchString)$', arg: 0}
+
+php:
+  sources:
+    - match: '\$_(?:GET|POST|REQUEST)\b'
+      label: a request parameter
+      structured: true
+    - match: '\$_(?:COOKIE|FILES)\b|\$_SERVER\[["''](?:HTTP_\w+|QUERY_STRING|REQUEST_URI|PHP_SELF|PATH_INFO)["'']\]'
+      label: a request header, cookie or upload
+    - match: '\$(?:this\.)?request\.(?:input|get|query|all|post|cookie|header|file|route|json|only|except|string|getContent|getParsedBody|getQueryParams)\b|(?:Request|Input)\.(?:input|get|all|query|post)\(|request\((?:\)\.(?:input|get|query|all)|["''])'
+      label: a request parameter
+      structured: true
+    - match: 'file_get_contents\(["'']php://input["'']\)'
+      label: the request body
+  sinks:
+    - {class: sql, call: '^(?:mysql_query|mysqli_query|mysqli_multi_query|pg_query|sqlite_query|mssql_query|sqlsrv_query|odbc_exec|oci_parse)$', arg: any}
+    - {class: sql, call: '\.(?:query|exec|prepare|multi_query|statement|select|insert|update|delete|unprepared|get_results|get_row|get_var|get_col)$', arg: 0, recv: '(?i)(?:^\$?|[._])(?:db|pdo|conn|mysqli|connection|dbh|wpdb|database|link)$', text: sql}
+    - {class: sql, call: '(?:\.|^)(?:raw|whereRaw|orWhereRaw|orderByRaw|havingRaw|selectRaw|groupByRaw)$', arg: 0}
+    - {class: command, call: '^(?:exec|system|shell_exec|passthru|popen|proc_open|pcntl_exec|`)$', arg: any}
+    - {class: code, call: '^(?:eval|assert|create_function|call_user_func|call_user_func_array)$', arg: 0}
+    - {class: code, call: '^include$', arg: any}
+    - {class: deserialize, call: '^unserialize$', arg: 0, unless: 'allowed_classes'}
+    - {class: path, call: '^(?:file_get_contents|fopen|readfile|file|unlink|copy|rename|file_put_contents|move_uploaded_file|opendir|scandir|rmdir|mkdir|show_source|highlight_file|parse_ini_file)$', arg: any}
+    - {class: ssrf, call: '^curl_init$', arg: 0}
+    - {class: ssrf, call: '^curl_setopt$', arg: 2, args: 'CURLOPT_URL'}
+    - {class: redirect, call: '^header$', arg: 0, prefix: '(?i)location:'}
+    - {class: redirect, call: '^redirect$|\.(?:redirect|away)$', arg: 0}
+    - {class: xss, call: '^echo$|^(?:print|printf|vprintf)$', arg: any}
+    - {class: regex, call: '^preg_(?:match|match_all|replace|split)$', arg: 0}
+
+ruby:
+  sources:
+    - match: 'params\b'
+      label: a request parameter
+      structured: true
+    - match: 'request\.(?:headers|query_string|env|body|referer|url|fullpath|raw_post|user_agent)\b|cookies\b'
+      label: a request header or cookie
+  sinks:
+    - {class: sql, call: '(?:^|\.)(?:where|having|joins|select|from|group|update_all|delete_all|exists\?|not|or)$', arg: 0, needs: sql}
+    - {class: sql, call: '(?:^|\.)(?:order|reorder|pluck|find_by_sql|count_by_sql)$', arg: 0, node: [string, identifier, element_reference, call, binary]}
+    - {class: sql, call: '\.(?:execute|exec_query|select_all|select_value|select_rows)$', arg: 0}
+    - {class: command, call: '^(?:Kernel\.)?(?:system|exec|spawn)$|^IO\.popen$|^Open3\.\w+$', arg: 0}
+    - {class: command, call: '^`$', arg: any}
+    - {class: code, call: '(?:^|\.)(?:eval|instance_eval|class_eval|module_eval)$', arg: 0}
+    - {class: code, call: '\.(?:send|public_send|__send__|const_get)$', arg: 0}
+    - {class: code, call: '\.(?:constantize|safe_constantize)$', arg: recv}
+    - {class: deserialize, call: '^(?:Marshal|YAML|Psych|Oj)\.(?:load|unsafe_load|restore)$', arg: 0}
+    - {class: template, call: '^ERB\.new$|^Liquid\.Template\.parse$', arg: 0}
+    - {class: path, call: '^(?:File|IO|FileUtils|Dir|Pathname)\.(?:open|read|readlines|write|delete|unlink|rm|rm_f|rm_rf|new|foreach|entries|binread|cp|mv)$|(?:^|\.)send_file$', arg: any}
+    - {class: ssrf, call: '^(?:Net\.HTTP|HTTParty|RestClient|Faraday|HTTP|Typhoeus|Excon)\.\w+$|^URI\.open$', arg: 0}
+    - {class: redirect, call: '(?:^|\.)redirect_to$', arg: 0, node: [element_reference, identifier, string, binary, call]}
+    - {class: xss, call: '\.html_safe$', arg: recv}
+    - {class: xss, call: '^raw$', arg: 0}
+    - {class: regex, call: '^Regexp\.new$', arg: 0}
+
+csharp:
+  sources:
+    - match: '(?:\w+\.)*?Request\.(?:Query|Form|QueryString|Params|Path|Body|RouteValues|RawUrl|Url)\b|Request\['
+      label: a request parameter
+    - match: '(?:\w+\.)*?Request\.(?:Headers|Cookies|Files)\b'
+      label: a request header, cookie or upload
+  handlers:
+    - markers: '\[Http(?:Get|Post|Put|Delete|Patch)\b|\[Route\b'
+      skip: '\b(?:int|long|bool|Guid|DateTime|decimal|double|CancellationToken)\??\s+\w+|\[FromServices\]|\bI[A-Z]\w+\s+\w+$'
+      label: a request parameter
+    - param: '\[From(?:Query|Body|Route|Form|Header)\b'
+      skip: '\b(?:int|long|bool|Guid|DateTime|decimal|double)\??\s+\w+'
+      label: a request parameter
+  sinks:
+    - {class: sql, call: '^new \w*(?:Sql|Oracle|OleDb|Odbc|Sqlite|SQLite)\w*Command$|^new \w*DataAdapter$', arg: 0}
+    - {class: sql, assign: '\.CommandText$'}
+    - {class: sql, call: '\.(?:FromSqlRaw|ExecuteSqlRaw|ExecuteSqlRawAsync|SqlQueryRaw|ExecuteSqlCommand|ExecuteSqlCommandAsync)$', arg: 0}
+    - {class: sql, call: '\.(?:SqlQuery|Query|QueryAsync|Execute|ExecuteAsync|QueryFirst\w*|QuerySingle\w*|ExecuteScalar\w*)$', arg: 0, needs: sql}
+    - {class: command, call: '^(?:System\.Diagnostics\.)?Process\.Start$|^new ProcessStartInfo$', arg: any}
+    - {class: command, assign: '\.(?:Arguments|FileName)$'}
+    - {class: path, call: '^(?:System\.IO\.)?(?:File|Directory)\.(?:Open\w*|Read\w*|Write\w*|Append\w*|Delete|Copy|Move|Create\w*|GetFiles|Enumerate\w*)$|^new (?:FileStream|StreamReader|StreamWriter|FileInfo|DirectoryInfo)$|(?:^|\.)PhysicalFile$', arg: 0}
+    - {class: ssrf, call: '\.(?:GetAsync|PostAsync|PutAsync|DeleteAsync|GetStringAsync|GetStreamAsync|GetByteArrayAsync|DownloadString\w*|DownloadData\w*|DownloadFile\w*)$|^WebRequest\.Create$', arg: 0}
+    - {class: deserialize, call: '(?i:formatter|BinaryFormatter|LosFormatter|NetDataContractSerializer)(?:\(\))?\.Deserialize$', arg: any}
+    - {class: redirect, call: '^(?:Redirect|RedirectPermanent)$|Response\.Redirect$', arg: 0}
+    - {class: xss, call: 'Html\.Raw$|Response\.(?:Write|WriteAsync)$|^new HtmlString$', arg: 0}
+    - {class: xss, call: '^Content$', arg: 0, needs: html}
+    - {class: xpath, call: '\.(?:SelectNodes|SelectSingleNode)$', arg: 0}
+    - {class: ldap, assign: '\.Filter$'}
+    - {class: regex, call: '^new Regex$|^Regex\.(?:Match|IsMatch|Replace)$', arg: any}
