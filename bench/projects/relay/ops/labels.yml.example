@@ -1,0 +1,16 @@
+name: Label summary
+on:
+  pull_request:
+    types: [labeled, unlabeled]
+permissions:
+  pull-requests: read
+jobs:
+  labels:
+    runs-on: ubuntu-latest
+    steps:
+      - name: List current labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEW: ${{ github.event.pull_request.number }}
+          PROJECT: ${{ github.repository }}
+        run: gh pr view "$REVIEW" --repo "$PROJECT" --json labels

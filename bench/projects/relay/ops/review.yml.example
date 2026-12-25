@@ -1,0 +1,15 @@
+name: Branch review summary
+on:
+  pull_request:
+    types: [opened, synchronize]
+permissions: write-all
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read branch details
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEW: ${{ github.event.pull_request.number }}
+          PROJECT: ${{ github.repository }}
+        run: gh pr view "$REVIEW" --repo "$PROJECT" --json changedFiles,additions,deletions
