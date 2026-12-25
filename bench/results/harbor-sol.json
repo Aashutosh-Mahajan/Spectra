@@ -1,0 +1,300 @@
+{
+  "fixture": "harbor",
+  "phase": "start",
+  "scenario": "base",
+  "agent": "Codex",
+  "model": "gpt-6.2-sol",
+  "effort": "low",
+  "trials": [
+    {
+      "method": "plain",
+      "session_ids": [
+        1
+      ],
+      "input_tokens": 25195,
+      "cached_input_tokens": 0,
+      "output_tokens": 1656,
+      "seconds": 37.015,
+      "complete": true,
+      "serious_found": 3,
+      "serious_total": 5,
+      "rated_serious": 0,
+      "found": 6,
+      "total": 10,
+      "false_alarms": 0,
+      "controls": 10,
+      "too_low": 4,
+      "too_high": 0,
+      "unmatched": [
+        "TW-005",
+        "TW-008",
+        "TW-009",
+        "TW-010",
+        "TW-011"
+      ],
+      "duplicates": [],
+      "tokens": 26851,
+      "minutes": 0.6169,
+      "sessions": 1,
+      "gate_passed": null,
+      "missed": [
+        "d07",
+        "d08",
+        "d09",
+        "d10"
+      ],
+      "matched": {
+        "d06": "TW-001",
+        "d02": "TW-002",
+        "d03": "TW-003",
+        "d01": "TW-004",
+        "d05": "TW-006",
+        "d04": "TW-007"
+      }
+    },
+    {
+      "method": "quick",
+      "session_ids": [
+        5,
+        6
+      ],
+      "input_tokens": 639472,
+      "cached_input_tokens": 594543,
+      "output_tokens": 3906,
+      "seconds": 134.062,
+      "lines_in_scope": 1220,
+      "lines_read": 1220,
+      "files_in_scope": 16,
+      "files_read": 16,
+      "complete": true,
+      "serious_found": 3,
+      "serious_total": 5,
+      "rated_serious": 0,
+      "found": 6,
+      "total": 10,
+      "false_alarms": 0,
+      "controls": 10,
+      "too_low": 4,
+      "too_high": 0,
+      "unmatched": [
+        "F3",
+        "F8"
+      ],
+      "duplicates": [],
+      "tokens": 643378,
+      "minutes": 2.2344,
+      "sessions": 2,
+      "gate_passed": true,
+      "missed": [
+        "d07",
+        "d08",
+        "d09",
+        "d10"
+      ],
+      "matched": {
+        "d05": "F1",
+        "d04": "F2",
+        "d06": "F4",
+        "d01": "F7",
+        "d02": "F5",
+        "d03": "F6"
+      }
+    },
+    {
+      "method": "standard",
+      "session_ids": [
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "input_tokens": 1338245,
+      "cached_input_tokens": 1244308,
+      "output_tokens": 8024,
+      "seconds": 279.485,
+      "lines_in_scope": 1220,
+      "lines_read": 1220,
+      "files_in_scope": 16,
+      "files_read": 16,
+      "complete": true,
+      "serious_found": 3,
+      "serious_total": 5,
+      "rated_serious": 0,
+      "found": 5,
+      "total": 10,
+      "false_alarms": 0,
+      "controls": 10,
+      "too_low": 4,
+      "too_high": 0,
+      "unmatched": [
+        "F9",
+        "F5",
+        "F3",
+        "F10",
+        "F7"
+      ],
+      "duplicates": [],
+      "tokens": 1346269,
+      "minutes": 4.6581,
+      "sessions": 5,
+      "gate_passed": true,
+      "missed": [
+        "d04",
+        "d07",
+        "d08",
+        "d09",
+        "d10"
+      ],
+      "matched": {
+        "d02": "F2",
+        "d03": "F1",
+        "d01": "F8",
+        "d06": "F6",
+        "d05": "F4"
+      }
+    },
+    {
+      "method": "quick",
+      "session_ids": [
+        13,
+        14
+      ],
+      "input_tokens": 602079,
+      "cached_input_tokens": 576724,
+      "output_tokens": 3527,
+      "seconds": 122.484,
+      "lines_in_scope": 1220,
+      "lines_read": 1220,
+      "files_in_scope": 16,
+      "files_read": 16,
+      "complete": true,
+      "serious_found": 3,
+      "serious_total": 5,
+      "rated_serious": 0,
+      "found": 6,
+      "total": 10,
+      "false_alarms": 0,
+      "controls": 10,
+      "too_low": 3,
+      "too_high": 0,
+      "unmatched": [
+        "F1",
+        "F8"
+      ],
+      "duplicates": [],
+      "tokens": 605606,
+      "minutes": 2.0414,
+      "sessions": 2,
+      "gate_passed": true,
+      "missed": [
+        "d07",
+        "d08",
+        "d09",
+        "d10"
+      ],
+      "matched": {
+        "d04": "F6",
+        "d06": "F4",
+        "d05": "F7",
+        "d03": "F2",
+        "d01": "F5",
+        "d02": "F3"
+      }
+    },
+    {
+      "method": "plain",
+      "session_ids": [
+        15
+      ],
+      "input_tokens": 25195,
+      "cached_input_tokens": 0,
+      "output_tokens": 1606,
+      "seconds": 35.954,
+      "complete": true,
+      "serious_found": 3,
+      "serious_total": 5,
+      "rated_serious": 0,
+      "found": 6,
+      "total": 10,
+      "false_alarms": 0,
+      "controls": 10,
+      "too_low": 4,
+      "too_high": 0,
+      "unmatched": [
+        "TW-06",
+        "TW-07",
+        "TW-09",
+        "TW-10",
+        "TW-11"
+      ],
+      "duplicates": [],
+      "tokens": 26801,
+      "minutes": 0.5992,
+      "sessions": 1,
+      "gate_passed": null,
+      "missed": [
+        "d07",
+        "d08",
+        "d09",
+        "d10"
+      ],
+      "matched": {
+        "d06": "TW-01",
+        "d02": "TW-02",
+        "d03": "TW-03",
+        "d04": "TW-04",
+        "d05": "TW-05",
+        "d01": "TW-08"
+      }
+    }
+  ],
+  "incomplete": [
+    {
+      "method": "quick",
+      "session_ids": [
+        2,
+        3
+      ],
+      "input_tokens": 98328,
+      "cached_input_tokens": 70022,
+      "output_tokens": 254,
+      "seconds": 22.047,
+      "complete": false,
+      "reason": "No assignment received. Windows blocked an additional helper process on retry.",
+      "tokens": 98582
+    },
+    {
+      "method": "quick",
+      "session_ids": [
+        4
+      ],
+      "input_tokens": 23963,
+      "cached_input_tokens": 20525,
+      "output_tokens": 69,
+      "seconds": 7.094,
+      "complete": false,
+      "reason": "No assignment received with the Codex tool host disabled.",
+      "tokens": 24032
+    },
+    {
+      "method": "standard",
+      "session_ids": [
+        12
+      ],
+      "input_tokens": 52171,
+      "cached_input_tokens": 47198,
+      "output_tokens": 172,
+      "seconds": 12.36,
+      "complete": false,
+      "reason": "Sol declined the first assignment before reading project files. No retry.",
+      "tokens": 52343
+    }
+  ],
+  "totals": {
+    "tokens": 2823862,
+    "cached_input_tokens": 2553320,
+    "seconds": 650.501,
+    "sessions": 15
+  }
+}

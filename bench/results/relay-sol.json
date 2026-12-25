@@ -1,0 +1,165 @@
+{
+  "fixture": "relay",
+  "phase": "start",
+  "scenario": "base",
+  "agent": "Codex",
+  "model": "gpt-6.2-sol",
+  "effort": "low",
+  "trials": [
+    {
+      "method": "plain",
+      "session_ids": [
+        1
+      ],
+      "input_tokens": 26205,
+      "cached_input_tokens": 0,
+      "output_tokens": 1782,
+      "seconds": 39.453,
+      "complete": true,
+      "serious_found": 3,
+      "serious_total": 5,
+      "rated_serious": 0,
+      "found": 4,
+      "total": 10,
+      "false_alarms": 0,
+      "controls": 10,
+      "too_low": 3,
+      "too_high": 0,
+      "unmatched": [
+        "F-02",
+        "F-03",
+        "F-06",
+        "F-08",
+        "F-09",
+        "F-10",
+        "F-11",
+        "F-12",
+        "F-13"
+      ],
+      "duplicates": [],
+      "tokens": 27987,
+      "minutes": 0.6575,
+      "sessions": 1,
+      "gate_passed": null,
+      "missed": [
+        "d01",
+        "d02",
+        "d04",
+        "d07",
+        "d09",
+        "d10"
+      ],
+      "matched": {
+        "d06": "F-01",
+        "d03": "F-04",
+        "d08": "F-05",
+        "d05": "F-07"
+      }
+    },
+    {
+      "method": "plain",
+      "session_ids": [
+        5
+      ],
+      "input_tokens": 26205,
+      "cached_input_tokens": 13184,
+      "output_tokens": 1943,
+      "seconds": 42.672,
+      "complete": true,
+      "serious_found": 3,
+      "serious_total": 5,
+      "rated_serious": 2,
+      "found": 5,
+      "total": 10,
+      "false_alarms": 0,
+      "controls": 10,
+      "too_low": 2,
+      "too_high": 0,
+      "unmatched": [
+        "RELAY-002",
+        "RELAY-003",
+        "RELAY-006",
+        "RELAY-008",
+        "RELAY-010",
+        "RELAY-011",
+        "RELAY-012",
+        "RELAY-013"
+      ],
+      "duplicates": [],
+      "tokens": 28148,
+      "minutes": 0.7112,
+      "sessions": 1,
+      "gate_passed": null,
+      "missed": [
+        "d01",
+        "d02",
+        "d04",
+        "d09",
+        "d10"
+      ],
+      "matched": {
+        "d06": "RELAY-001",
+        "d03": "RELAY-004",
+        "d08": "RELAY-005",
+        "d05": "RELAY-007",
+        "d07": "RELAY-009"
+      }
+    }
+  ],
+  "incomplete": [
+    {
+      "method": "quick",
+      "session_ids": [
+        2
+      ],
+      "complete": false,
+      "reason": "RAM guard interrupted the first review session. No final usage record.",
+      "tokens": null,
+      "cached_input_tokens": null,
+      "seconds": null
+    },
+    {
+      "method": "quick",
+      "session_ids": [
+        3
+      ],
+      "complete": false,
+      "reason": "RAM guard interrupted the first review session. No final usage record.",
+      "tokens": null,
+      "cached_input_tokens": null,
+      "seconds": null
+    },
+    {
+      "method": "quick",
+      "session_ids": [
+        4
+      ],
+      "input_tokens": 52975,
+      "cached_input_tokens": 47635,
+      "output_tokens": 205,
+      "seconds": 15.219,
+      "complete": false,
+      "reason": "Sol declined the first assignment because it requested concrete exploit reproduction steps. No retry.",
+      "tokens": 53180
+    }
+  ],
+  "totals": {
+    "sessions": 5,
+    "usage_complete": false,
+    "time_complete": false,
+    "tokens_recorded": 109315,
+    "seconds_recorded": 97.344,
+    "cached_input_tokens_recorded": 60819,
+    "missing_usage_session_ids": [
+      2,
+      3
+    ]
+  },
+  "not_run": [
+    {
+      "method": "quick",
+      "trial": 2,
+      "reason": "Same assignment as the declined first trial."
+    }
+  ]
+}

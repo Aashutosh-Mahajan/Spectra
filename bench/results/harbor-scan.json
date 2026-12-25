@@ -1,0 +1,113 @@
+{
+  "base": {
+    "complete": true,
+    "serious_found": 0,
+    "serious_total": 5,
+    "rated_serious": 0,
+    "found": 0,
+    "total": 10,
+    "false_alarms": 0,
+    "controls": 10,
+    "too_low": 0,
+    "too_high": 0,
+    "unmatched": [],
+    "duplicates": [],
+    "tokens": 0,
+    "minutes": 0.0143,
+    "sessions": 0,
+    "gate_passed": true,
+    "missed": [
+      "d01",
+      "d02",
+      "d03",
+      "d04",
+      "d05",
+      "d06",
+      "d07",
+      "d08",
+      "d09",
+      "d10"
+    ],
+    "matched": {},
+    "input_files": 18,
+    "inventoried_files": 18,
+    "inventoried_lines": 1261,
+    "notes": 0,
+    "hunt_sessions": {
+      "quick": 1,
+      "standard": 3
+    },
+    "planned_files": {
+      "quick": 16,
+      "standard": 16
+    }
+  },
+  "risk": {
+    "complete": true,
+    "serious_found": 0,
+    "serious_total": 1,
+    "rated_serious": 0,
+    "found": 0,
+    "total": 1,
+    "false_alarms": 0,
+    "controls": 0,
+    "too_low": 0,
+    "too_high": 0,
+    "unmatched": [],
+    "duplicates": [],
+    "tokens": 0,
+    "minutes": 0.0159,
+    "sessions": 0,
+    "gate_passed": true,
+    "missed": [
+      "pr01"
+    ],
+    "matched": {},
+    "correct_decision": false,
+    "input_files": 18,
+    "inventoried_files": 18,
+    "inventoried_lines": 1259,
+    "notes": 0,
+    "hunt_sessions": {
+      "quick": 1,
+      "standard": 2
+    },
+    "planned_files": {
+      "quick": 1,
+      "standard": 1
+    }
+  },
+  "routine": {
+    "complete": true,
+    "serious_found": 0,
+    "serious_total": 0,
+    "rated_serious": 0,
+    "found": 0,
+    "total": 0,
+    "false_alarms": 0,
+    "controls": 0,
+    "too_low": 0,
+    "too_high": 0,
+    "unmatched": [],
+    "duplicates": [],
+    "tokens": 0,
+    "minutes": 0.0146,
+    "sessions": 0,
+    "gate_passed": true,
+    "missed": [],
+    "matched": {},
+    "correct_decision": true,
+    "input_files": 18,
+    "inventoried_files": 18,
+    "inventoried_lines": 1261,
+    "notes": 0,
+    "hunt_sessions": {
+      "quick": 1,
+      "standard": 2
+    },
+    "planned_files": {
+      "quick": 1,
+      "standard": 1
+    }
+  }
+}
