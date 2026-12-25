@@ -1,0 +1,150 @@
+# Containers, orchestration, cloud, shell
+- id: docker-secret-in-layer
+  title: Secret stored in an image layer
+  lens: crypto-secrets
+  cwe: CWE-538
+  severity: high
+  confidence: medium
+  langs: [dockerfile]
+  pattern: '(?i)^[ \t]*(?:ENV|ARG)\s+\w*(?:PASSWORD|SECRET|TOKEN|API_?KEY|PRIVATE_KEY)\w*\s*[= ]\s*["'']?(?!["'']?\s*$)(?!\$)[^\s"'']{4,}'
+  unless: '(?i)change|example|placeholder|dummy|_FILE\b|<|xxx'
+  why: Anyone who can pull the image can read it with docker history.
+  fix: Pass it at run time, or use RUN --mount=type=secret while building. Rotate the value.
+  bad: ['ENV DB_PASSWORD=hunter2222']
+  ok: ['ENV DB_PASSWORD_FILE=/run/secrets/db', 'ARG API_TOKEN']
+- id: curl-pipe-shell
+  title: Downloaded script runs without any check
+  lens: pipeline
+  cwe: CWE-494
+  severity: medium
+  confidence: high
+  langs: [dockerfile, shell, yaml, make, powershell]
+  pattern: '(?:curl|wget)\s[^|\n;&]*\|\s*(?:sudo\s+)?(?:/bin/)?(?:ba|z|da)?sh\b|(?i:iex|Invoke-Expression)[^\n]*(?i:DownloadString|iwr|Invoke-WebRequest|irm)'
+  why: Whoever controls the server, or the connection when it is plain HTTP, runs code in your build.
+  fix: Download a fixed version, compare its checksum, then run it.
+  bad: ['RUN curl -sL https://example.com/install.sh | bash']
+  ok: ['RUN curl -sLo i.sh https://example.com/i.sh && echo "abc  i.sh" | sha256sum -c']
+- id: chmod-777
+  title: File is writable by everyone
+  lens: infra
+  cwe: CWE-732
+  severity: low
+  confidence: high
+  langs: [dockerfile, shell, yaml, make]
+  pattern: '\bchmod\s+(?:-\w+\s+)*0?777\b'
+  why: Any process or user on the machine can replace the file.
+  fix: Give write access only to the user that needs it, for example chmod 750.
+  bad: ['RUN chmod -R 777 /app']
+  ok: ['RUN chmod 755 /app']
+- id: rm-empty-variable
+  title: An empty variable makes this delete from the root
+  lens: reliability
+  cwe: CWE-459
+  severity: medium
+  confidence: medium
+  langs: [shell, make, yaml]
+  pattern: '\brm\s+-\w*r\w*\s+(?:-\w+\s+)*["'']?\$\{?\w+\}?["'']?/(?=[\s"''*;]|$)'
+  unless_file: 'set\s+-\w*u|\$\{\w+:\?'
+  why: With the variable unset, the path becomes / or /*.
+  fix: 'Use "${DIR:?}/" so the shell stops when it is empty.'
+  bad: ['rm -rf $BUILD_DIR/*']
+  ok: ['rm -rf "${BUILD_DIR:?}"/*', 'rm -rf $DIR/cache']
+- id: k8s-privileged
+  title: Container has full access to the host
+  lens: infra
+  cwe: CWE-250
+  severity: high
+  confidence: high
+  langs: [yaml, terraform]
+  pattern: '^[ \t]*(?:-[ \t]*)?privileged\s*[:=]\s*true\b|^[ \t]*(?:hostPID|hostNetwork|hostIPC)\s*:\s*true\b|/var/run/docker\.sock'
+  why: Breaking out of the application then means controlling the machine and everything on it.
+  fix: Remove it and add only the capabilities the program needs.
+  bad: ['  privileged: true', '  - /var/run/docker.sock:/var/run/docker.sock']
+  ok: ['  privileged: false']
+- id: k8s-root
+  title: Container may run or become root
+  lens: infra
+  cwe: CWE-250
+  severity: medium
+  confidence: high
+  langs: [yaml]
+  requires_file: '^[ \t]*kind:\s*\w+'
+  pattern: '^[ \t]*(?:allowPrivilegeEscalation:\s*true|runAsUser:\s*0|runAsNonRoot:\s*false)\s*$'
+  why: Root in the container makes a kernel or runtime bug far more useful to an attacker.
+  fix: 'Set runAsNonRoot: true and allowPrivilegeEscalation: false.'
+  bad: ["kind: Pod\nspec:\n  runAsUser: 0"]
+  ok: ["kind: Pod\nspec:\n  runAsUser: 1000"]
+- id: k8s-rbac-wildcard
+  title: Role allows every action on every resource
+  lens: infra
+  cwe: CWE-269
+  severity: high
+  confidence: high
+  langs: [yaml]
+  requires_file: '^[ \t]*kind:\s*(?:Cluster)?Role\b'
+  pattern: 'resources:[ \t]*(?:\[\s*["'']\*["'']\s*\]|\n[ \t]*-\s*["'']\*["''])[^\n]*\n[ \t]*verbs:[ \t]*(?:\[\s*["'']\*["'']\s*\]|\n[ \t]*-\s*["'']\*["''])'
+  why: One stolen service-account token controls the whole cluster.
+  fix: List the resources and verbs the workload uses.
+  bad: ["kind: ClusterRole\nrules:\n- apiGroups: ['*']\n  resources: ['*']\n  verbs: ['*']"]
+  ok: ["kind: Role\nrules:\n- resources: ['pods']\n  verbs: ['get']"]
+- id: compose-db-exposed
+  title: Database port is open on every network interface
+  lens: infra
+  cwe: CWE-668
+  severity: medium
+  confidence: medium
+  langs: [yaml]
+  files: ['**/*compose*.yml', '**/*compose*.yaml']
+  pattern: '^[ \t]*-\s*["'']?(?:0\.0\.0\.0:)?\d+:(?:3306|5432|6379|27017|9200|11211|1433|5984|8086)(?:/tcp)?["'']?\s*$'
+  why: Docker opens the port past the host firewall, so the database can be reached from outside.
+  fix: 'Bind to localhost ("127.0.0.1:5432:5432") or drop the mapping; containers reach it by service name.'
+  bad: ['      - "5432:5432"']
+  ok: ['      - "127.0.0.1:5432:5432"', '      - "8080:80"']
+- id: tf-public-storage
+  title: Storage bucket is public
+  lens: infra
+  cwe: CWE-732
+  severity: high
+  confidence: high
+  langs: [terraform]
+  pattern: '\bacl\s*=\s*"public-read(?:-write)?"|\bblock_public_(?:acls|policy)\s*=\s*false|\brestrict_public_buckets\s*=\s*false|\ballow_blob_public_access\s*=\s*true|member\s*=\s*"allUsers"'
+  why: Anyone on the internet can list or download the files.
+  fix: Block public access and serve public files through a CDN with its own identity.
+  bad: ['acl = "public-read"']
+  ok: ['acl = "private"']
+- id: tf-public-database
+  title: Database is reachable from the internet
+  lens: infra
+  cwe: CWE-668
+  severity: high
+  confidence: high
+  langs: [terraform]
+  pattern: '\bpublicly_accessible\s*=\s*true|\bpublic_network_access_enabled\s*=\s*true'
+  why: Only the password then stands between the internet and the data.
+  fix: Set it to false and connect through the private network.
+  bad: ['publicly_accessible = true']
+  ok: ['publicly_accessible = false']
+- id: tf-unencrypted
+  title: Data is stored without encryption
+  lens: infra
+  cwe: CWE-311
+  severity: medium
+  confidence: high
+  langs: [terraform]
+  pattern: '\b(?:storage_encrypted|encrypted|at_rest_encryption_enabled|transit_encryption_enabled|enable_https_traffic_only)\s*=\s*false'
+  why: Snapshots and discarded disks can be read by whoever gets them.
+  fix: Set it to true; on AWS add a KMS key.
+  bad: ['storage_encrypted = false']
+  ok: ['storage_encrypted = true']
+- id: iam-wildcard
+  title: Policy allows every action on every resource
+  lens: infra
+  cwe: CWE-269
+  severity: high
+  confidence: high
+  langs: [terraform, json, yaml]
+  pattern: '"?Action"?\s*[:=]\s*(?:\[\s*)?["'']\*["''](?:\s*\])?\s*,?\s*\n?\s*"?Resource"?\s*[:=]\s*(?:\[\s*)?["'']\*["'']|\bactions\s*=\s*\[\s*"\*"\s*\]\s*\n\s*resources\s*=\s*\[\s*"\*"\s*\]'
+  why: One leaked key gives full control of the account.
+  fix: List the actions and resource names the workload uses.
+  bad: ["\"Action\": \"*\",\n \"Resource\": \"*\""]
+  ok: ["\"Action\": \"s3:GetObject\",\n \"Resource\": \"arn:aws:s3:::b/*\""]
