@@ -1,0 +1,274 @@
+- id: js-tls-verify-off
+  title: TLS certificate checks are disabled
+  lens: crypto-secrets
+  cwe: CWE-295
+  severity: high
+  confidence: high
+  langs: [javascript, typescript, tsx, json]
+  pattern: '(?<![.\w])rejectUnauthorized["'']?\s*:\s*false|\brejectUnauthorized\s*=\s*false|NODE_TLS_REJECT_UNAUTHORIZED["'']?\]?\s*[=:]\s*["'']?0'
+  why: Anyone on the network path can read or change the traffic.
+  fix: Remove the override. For a private CA, pass its certificate in the ca option.
+  bad: ['new https.Agent({ rejectUnauthorized: false })', "process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'"]
+  ok: ['new https.Agent({ ca })', 'strict: tls ? options.rejectUnauthorized : false']
+- id: js-jwt-weak
+  title: JWT check accepts forged or expired tokens
+  lens: access
+  cwe: CWE-347
+  severity: high
+  confidence: high
+  langs: [javascript, typescript, tsx]
+  pattern: 'algorithms\s*:\s*\[[^\]]*["'']none["'']|\bignoreExpiration\s*:\s*true'
+  why: Unsigned or old tokens keep working, so access can be forged or never ends.
+  fix: List the one algorithm you sign with and keep expiry checks on.
+  bad: ['jwt.verify(t, key, { algorithms: ["HS256", "none"] })']
+  ok: ['jwt.verify(t, key, { algorithms: ["RS256"] })']
+- id: js-jwt-decode-auth
+  title: Token is decoded but never verified
+  lens: access
+  cwe: CWE-347
+  severity: high
+  confidence: medium
+  langs: [javascript, typescript, tsx]
+  pattern: '\b(?:jwt|jsonwebtoken)\.decode\('
+  unless_file: '\.verify\(|jwtVerify\(|[''"]use client[''"]'
+  why: decode only reads the token; anyone can write one with any user id.
+  fix: Use jwt.verify with the key and an algorithm list.
+  bad: ['const user = jwt.decode(req.headers.authorization)']
+  ok: ["const h = jwt.decode(t, {complete: true});\njwt.verify(t, keys[h.kid])"]
+- id: js-weak-random
+  title: Predictable random numbers used for a secret
+  lens: crypto-secrets
+  cwe: CWE-338
+  severity: medium
+  confidence: medium
+  langs: [javascript, typescript, tsx]
+  pattern: '(?i)^(?=[^\n]*\bMath\.random\()[^\n]*(?:token|secret|password|otp|nonce|session_?id|api_?key|resetcode|verificationcode)\w*["'']?\s*[:=][^\n=]*\bMath\.random\('
+  why: Math.random can be predicted after seeing a few outputs.
+  fix: Use crypto.randomBytes(32) or crypto.randomUUID().
+  bad: ['const resetToken = Math.random().toString(36).slice(2);']
+  ok: ['const token = crypto.randomBytes(32).toString("hex");', 'const jitter = Math.random() * 100;']
+- id: js-cookie-flags
+  title: Session cookie is readable by scripts or sent over plain HTTP
+  lens: access
+  cwe: CWE-1004
+  severity: medium
+  confidence: medium
+  langs: [javascript, typescript, tsx]
+  pattern: '\bhttpOnly\s*:\s*false\b|\bcookie\s*:\s*\{[^}]*\bsecure\s*:\s*false\b'
+  why: One script injection, or one open network, is then enough to take over a session.
+  fix: 'Set httpOnly: true, secure: true and sameSite: "lax".'
+  bad: ['res.cookie("sid", id, { httpOnly: false })', 'session({ cookie: { secure: false } })']
+  ok: ['res.cookie("sid", id, { httpOnly: true, secure: true })']
+- id: js-token-in-localstorage
+  title: Access token kept in localStorage
+  lens: client
+  cwe: CWE-922
+  severity: low
+  confidence: medium
+  langs: [javascript, typescript, tsx, vue, svelte]
+  pattern: '(?i)\b(?:local|session)Storage\.setItem\(\s*["''`][^"''`]*(?:token|jwt|auth|session)[^"''`]*["''`]'
+  why: Any script on the page can read it, including a compromised dependency.
+  fix: Keep the session in an httpOnly cookie.
+  bad: ['localStorage.setItem("access_token", data.token)']
+  ok: ['localStorage.setItem("theme", "dark")']
+- id: js-postmessage-any-target
+  title: Message sent to a window of any origin
+  lens: client
+  cwe: CWE-346
+  severity: medium
+  confidence: medium
+  langs: [javascript, typescript, tsx]
+  pattern: '\.postMessage\([^;\n]*,\s*["'']\*["'']\s*\)'
+  why: If the other window has moved to another site, that site receives the data.
+  fix: Pass the exact origin as the second argument.
+  bad: ['parent.postMessage({ token }, "*")']
+  ok: ['parent.postMessage({ token }, "https://app.example.com")']
+- id: js-message-no-origin
+  title: Cross-window message handled without an origin check
+  lens: client
+  cwe: CWE-346
+  severity: medium
+  confidence: medium
+  langs: [javascript, typescript, tsx]
+  pattern: 'addEventListener\(\s*["'']message["'']\s*,'
+  unless: '\.origin\b|\.source\b|\bself\.addEventListener|\bworker'
+  near: 12
+  why: Any page that can open or frame this one can send it commands.
+  fix: Compare event.origin with the origins you trust before reading event.data.
+  bad: ['window.addEventListener("message", (e) => run(e.data))']
+  ok: ["window.addEventListener('message', (e) => {\n  if (e.origin !== ORIGIN) return;\n  run(e.data)\n})"]
+- id: js-fast-password-hash
+  title: Password hashed with a fast algorithm
+  lens: crypto-secrets
+  cwe: CWE-916
+  severity: high
+  confidence: medium
+  langs: [javascript, typescript, tsx]
+  pattern: '(?i)createHash\(\s*["''](?:md5|sha1|sha256|sha512)["'']\s*\)\s*\.update\([^)\n]*(?:passw|pwd)|\b(?:md5|sha1|sha256)\(\s*\w*\.?(?:passw|pwd)\w*'
+  why: A leaked table of fast hashes can be cracked at billions of guesses per second.
+  fix: Use argon2, bcrypt or crypto.scrypt with a random salt.
+  bad: ['crypto.createHash("sha256").update(password).digest("hex")']
+  ok: ['crypto.createHash("sha256").update(fileBuffer).digest("hex")']
+- id: js-weak-cipher
+  title: Broken or misused encryption
+  lens: crypto-secrets
+  cwe: CWE-327
+  severity: medium
+  confidence: high
+  langs: [javascript, typescript, tsx]
+  pattern: '\bcrypto\.create(?:Cipher|Decipher)\(|createCipheriv\(\s*["''](?:des|rc4|bf|aes-\d+-ecb)[^"'']*["'']'
+  why: createCipher derives a weak key with no salt, and ECB or DES leak or break the data.
+  fix: Use createCipheriv with aes-256-gcm, a random 12-byte IV and a random key.
+  bad: ['crypto.createCipher("aes192", pw)', 'crypto.createCipheriv("aes-128-ecb", k, null)']
+  ok: ['crypto.createCipheriv("aes-256-gcm", key, iv)']
+- id: js-mass-assignment
+  title: Whole request body written to a record
+  lens: access
+  cwe: CWE-915
+  severity: high
+  confidence: medium
+  langs: [javascript, typescript, tsx]
+  pattern: '\.(?:create|insertOne|insertMany|insert|update|updateOne|updateMany|findByIdAndUpdate|findOneAndUpdate|build|upsert|save)\(\s*(?:[^(){};\n]*,\s*)?(?:\{\s*(?:\$set|data)\s*:\s*)?(?:req|request)\.body\s*[,)}]|\(\s*\{[^{}\n]*(?:\{[^{}\n]*\}[^{}\n]*)*\bdata\s*:\s*(?:req|request)\.body\s*[,}]|\bnew\s+[A-Z]\w*\(\s*(?:req|request)\.body\s*\)|Object\.assign\(\s*(?!\{)\w+[\w.]*\s*,\s*(?:req|request)\.body\s*\)'
+  why: A caller can set fields the form never shows, such as role, isAdmin or balance.
+  fix: Pick the allowed fields, or parse the body with a strict schema.
+  bad: ['await User.findByIdAndUpdate(id, req.body)', 'const u = new User(req.body);', 'await prisma.user.update({ where, data: req.body })']
+  ok: ['await User.create({ name: req.body.name })', 'Object.assign({}, req.body)']
+- id: js-cors-any-credentials
+  title: Any website may send credentialed requests
+  lens: client
+  cwe: CWE-942
+  severity: high
+  confidence: high
+  langs: [javascript, typescript, tsx]
+  pattern: 'origin\s*:\s*true\s*,[^}]*credentials\s*:\s*true|credentials\s*:\s*true\s*,[^}]*origin\s*:\s*true|Access-Control-Allow-Origin["'']\s*,\s*(?:req|request)\.headers(?:\.origin|\[["'']origin)'
+  why: The server echoes whatever origin asks, so any site can act as a signed-in user.
+  fix: Compare the origin with a fixed list.
+  bad: ['cors({ origin: true, credentials: true })', "res.setHeader('Access-Control-Allow-Origin', req.headers.origin)"]
+  ok: ['cors({ origin: ["https://app.example.com"], credentials: true })']
+- id: js-stack-to-client
+  title: Stack trace sent to the client
+  lens: reliability
+  cwe: CWE-209
+  severity: low
+  confidence: high
+  langs: [javascript, typescript, tsx]
+  pattern: '\bres(?:ponse)?\b[^;\n]*\.(?:send|json|end|write)\([^;\n]*\b(?:err|error|e)\.stack\b'
+  why: File paths, library versions and code structure help an attacker plan.
+  fix: Log the error on the server and return a short message with a request id.
+  bad: ['res.status(500).json({ error: err.stack })']
+  ok: ['console.error(err.stack); res.status(500).json({ error: "Internal error" })']
+- id: js-async-foreach
+  title: Async callback in forEach is never awaited
+  lens: reliability
+  cwe: CWE-755
+  severity: medium
+  confidence: high
+  langs: [javascript, typescript, tsx]
+  pattern: '\.forEach\(\s*async\b'
+  why: The code carries on before the work is done, and an error becomes an unhandled rejection.
+  fix: 'Use for (const x of items) { await … } or await Promise.all(items.map(…)).'
+  bad: ['items.forEach(async (i) => { await save(i) })']
+  ok: ['for (const i of items) await save(i)']
+- id: js-empty-catch
+  title: Error is silently ignored
+  lens: reliability
+  cwe: CWE-391
+  severity: low
+  confidence: high
+  langs: [javascript, typescript, tsx, java, csharp, kotlin, php]
+  pattern: '\bcatch\s*(?:\([^)\n]{0,200}\)\s*)?\{\s*\}'
+  raw: true
+  why: Failures vanish, so bad data and outages are found much later.
+  fix: Handle the error or log it. If ignoring it is right, say why in a comment.
+  bad: ['try { a() } catch (e) {}']
+  ok: ['try { a() } catch { /* optional feature */ }']
+- id: js-electron-unsafe
+  title: Electron window gives web content access to the system
+  lens: client
+  cwe: CWE-1188
+  severity: high
+  confidence: high
+  langs: [javascript, typescript, tsx]
+  pattern: '\bnodeIntegration\s*:\s*true|\bcontextIsolation\s*:\s*false|\bwebSecurity\s*:\s*false|\ballowRunningInsecureContent\s*:\s*true'
+  why: One script injection in the page becomes code execution on the user's computer.
+  fix: Keep the defaults and expose a small API with contextBridge in a preload script.
+  bad: ['new BrowserWindow({ webPreferences: { nodeIntegration: true } })']
+  ok: ['new BrowserWindow({ webPreferences: { preload } })']
+- id: js-public-env-secret
+  title: Secret placed in a variable that ships to the browser
+  lens: crypto-secrets
+  cwe: CWE-200
+  severity: high
+  confidence: high
+  langs: [javascript, typescript, tsx, vue, svelte, yaml, dockerfile, json]
+  pattern: '\b(?:NEXT_PUBLIC|VITE|REACT_APP|EXPO_PUBLIC|NUXT_PUBLIC|GATSBY|PUBLIC)_\w*(?:SECRET|PRIVATE_KEY|SERVICE_ROLE|PASSWORD|ACCESS_KEY)\w*'
+  unless: '(?i)public_key|publishable|anon|recaptcha|site_key'
+  why: Bundlers copy these values into the JavaScript every visitor downloads.
+  fix: Rename it without the public prefix, use it only on the server, and rotate the value.
+  bad: ['const k = process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY']
+  ok: ['const k = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY', 'const s = process.env.STRIPE_SECRET_KEY']
+- id: js-service-key-in-client
+  title: Database admin key used in a client component
+  lens: crypto-secrets
+  cwe: CWE-522
+  severity: critical
+  confidence: medium
+  langs: [javascript, typescript, tsx]
+  requires_file: '^[ \t]*["'']use client["'']'
+  pattern: '(?i)SERVICE_ROLE|service_role'
+  why: The service role key skips row-level security; in the browser it gives everyone full access.
+  fix: Move the call to a server action or route handler and rotate the key.
+  bad: ["'use client'\nconst c = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY)"]
+  ok: ['const c = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY)']
+- id: js-inner-html
+  title: HTML inserted without escaping
+  lens: client
+  cwe: CWE-79
+  severity: medium
+  confidence: low
+  langs: [javascript, typescript, tsx]
+  pattern: '\.(?:innerHTML|outerHTML)\s*\+?=\s*(?!\s*(?:["''][^"''\n]*["'']|`[^`$]*`)\s*[;\n,)])\S|dangerouslySetInnerHTML\s*=\s*\{\{\s*__html\s*:\s*(?!["''])\S'
+  unless: '(?i)sanitiz|purify|escape|JSON\.stringify|highlight|katex'
+  why: If any part of the value comes from a user, it runs as script.
+  fix: Use textContent, or clean the HTML with DOMPurify.
+  bad: ['el.innerHTML = `<b>${name}</b>`;', '<div dangerouslySetInnerHTML={{ __html: post.body }} />']
+  ok: ["el.innerHTML = '';", 'el.innerHTML = DOMPurify.sanitize(html);']
+- id: js-eval
+  title: Text is run as code
+  lens: injection
+  cwe: CWE-95
+  severity: medium
+  confidence: medium
+  langs: [javascript, typescript, tsx]
+  pattern: '(?<![.\w$])eval\(\s*(?!["''`][^"''`$]*["''`]\s*\))\w|\bnew\s+Function\(\s*(?!["''`][^"''`$]*["''`]\s*\))[^)\s]'
+  why: Whoever controls the text controls the program.
+  fix: Parse data with JSON.parse, and replace dynamic code with a lookup table.
+  bad: ['eval(code)', 'const f = new Function("x", body)']
+  ok: ['model.eval()', 'retrieval(x)']
+- id: js-timing-compare
+  title: Signature compared with ===
+  lens: crypto-secrets
+  cwe: CWE-208
+  severity: low
+  confidence: medium
+  langs: [javascript, typescript, tsx]
+  requires_file: '(?i)hmac'
+  pattern: '(?i)\b\w*(?:signature|hmac|digest)\w*\s*[!=]==?\s*(?:\w+\.)*\w*(?:signature|sig|hmac|digest|expected|computed|hash)\w*'
+  unless: 'timingSafeEqual|\.length'
+  why: The time taken reveals how many leading characters were right.
+  fix: Use crypto.timingSafeEqual on buffers of equal length.
+  bad: ["const h = crypto.createHmac('sha256', k);\nif (signature !== expectedSignature) stop();"]
+  ok: ["const h = crypto.createHmac('sha256', k);\nif (!crypto.timingSafeEqual(a, b)) stop();"]
+- id: js-await-in-transaction-missing
+  title: Database write is not awaited
+  lens: reliability
+  cwe: CWE-755
+  severity: medium
+  confidence: medium
+  langs: [javascript, typescript]
+  requires_file: '\bprisma\b|\bmongoose\b'
+  pattern: '^[ \t]+(?:prisma|tx)\.\w+\.(?:create|update|delete|upsert|updateMany|deleteMany|createMany)\(%ARGS%\)\s*;?\s*$'
+  why: The response is sent before the write finishes, and a failure is never seen.
+  fix: Add await, or return the promise.
+  bad: ["import { prisma } from './db'\nfunction f() {\n  prisma.user.delete({ where: { id } });\n}"]
+  ok: ["import { prisma } from './db'\nasync function f() {\n  await prisma.user.delete({ where: { id } });\n}"]

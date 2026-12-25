@@ -1,0 +1,141 @@
+# Templates, web configuration, mobile manifests, hosted-backend rules
+- id: tpl-unescaped
+  title: Template prints a value without escaping
+  lens: client
+  cwe: CWE-79
+  severity: medium
+  confidence: low
+  langs: [html, jinja, twig, ejs, handlebars, erb, vue, svelte, astro, php, jsp, razor]
+  pattern: '\{\{[^{}\n]*\|\s*safe\b[^}\n]*\}\}|\{%-?\s*autoescape\s+(?:off|false)|\{\{[^{}\n]*\|\s*raw\s*\}\}|<%-\s*(?!include\b)[A-Za-z_]|\{\{\{\s*[A-Za-z_]|<%==\s*\S|\bv-html\s*=|\{@html\s|\bset:html=|\{!!\s*\$|@Html\.Raw\(|\bth:utext='
+  unless: '(?i)sanitiz|purify|escape|json_encode|tojson|csrf'
+  why: If any part of the value comes from a user, it runs as script.
+  fix: Use the escaping form, or clean the HTML on the server first.
+  bad: ['<p>{{ comment|safe }}</p>', '<div v-html="post.body"></div>', '<%- body %>', '{!! $body !!}']
+  ok: ['<p>{{ comment }}</p>', '<%- include("header") %>']
+- id: html-script-no-integrity
+  title: Script loaded from a CDN without an integrity hash
+  lens: pipeline
+  cwe: CWE-353
+  severity: low
+  confidence: medium
+  langs: [html, jinja, twig, ejs, handlebars, erb, php, jsp, razor]
+  pattern: '<script\b[^>]{0,500}?\bsrc=["'']https?://(?:[\w.-]*cdn[\w.-]*|unpkg\.com|ajax\.googleapis\.com|code\.jquery\.com|stackpath[\w.]*|maxcdn[\w.]*|[\w.]*jsdelivr\.net)/[^"'']+["''][^>]*>'
+  unless: 'integrity='
+  why: If the CDN or the package is compromised, its code runs on your pages.
+  fix: Add integrity and crossorigin attributes, or host the file yourself.
+  bad: ['<script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.js"></script>']
+  ok: ['<script src="https://cdn.jsdelivr.net/npm/vue@3.4.0/dist/vue.js" integrity="sha384-abc" crossorigin></script>']
+- id: firebase-open-rules
+  title: Database rules let anyone read or write
+  lens: access
+  cwe: CWE-862
+  severity: critical
+  confidence: high
+  langs: [firebase, json]
+  files: ['**/*.rules', '**/database.rules.json', '**/firebase*.json']
+  pattern: 'allow\s+(?:read|write|create|update|delete)(?:\s*,\s*\w+)*\s*:\s*if\s+true\b|allow\s+(?:read|write)(?:\s*,\s*\w+)*\s*;|"\.(?:read|write)"\s*:\s*(?:true|"true")'
+  why: The rules are the only protection a Firebase database has.
+  fix: Require request.auth != null and compare the document's owner with request.auth.uid.
+  bad: ['allow read, write: if true;']
+  ok: ['allow read: if request.auth.uid == resource.data.owner;']
+- id: sql-rls-off
+  title: Row-level security is open or disabled
+  lens: access
+  cwe: CWE-862
+  severity: high
+  confidence: medium
+  langs: [sql]
+  pattern: '(?i)disable\s+row\s+level\s+security|create\s+policy\b[^;]*\b(?:for\s+(?:all|insert|update|delete)\b)[^;]*\b(?:using|with\s+check)\s*\(\s*true\s*\)'
+  why: With Supabase or PostgREST the public key reaches the table directly, so this policy lets anyone change every row.
+  fix: Compare the row's owner with auth.uid().
+  bad: ['alter table orders disable row level security;', 'create policy p on orders for all using (true);']
+  ok: ['create policy p on orders for all using (user_id = auth.uid());']
+- id: sql-write-without-where
+  title: Statement changes every row
+  lens: data
+  cwe: CWE-1025
+  severity: medium
+  confidence: medium
+  langs: [python, javascript, typescript, java, go, php, ruby, csharp, kotlin, shell]
+  pattern: '(?i)["''`]\s*(?:delete\s+from\s+[\w.`"\[\]]+|update\s+[\w.`"\[\]]+\s+set\s+[^;"''`]*)\s*;?\s*["''`]'
+  unless: '(?i)\bwhere\b|\+|\blimit\b'
+  why: Without a WHERE clause one call empties or rewrites the whole table.
+  fix: Add the condition, or use TRUNCATE in a maintenance script if this is intended.
+  bad: ['db.execute("DELETE FROM sessions")']
+  ok: ['db.execute("DELETE FROM sessions WHERE expires < now()")']
+- id: web-cookie-insecure-setting
+  title: Cookies may travel over plain HTTP
+  lens: access
+  cwe: CWE-614
+  severity: low
+  confidence: medium
+  langs: [python, ini, toml, properties, yaml]
+  pattern: '\b(?:SESSION_COOKIE_SECURE|CSRF_COOKIE_SECURE|SESSION_COOKIE_HTTPONLY|REMEMBER_COOKIE_SECURE)\b["'']?\]?\s*[=:]\s*(?:False|false|0)\b|server\.servlet\.session\.cookie\.(?:secure|http-only)\s*=\s*false'
+  unless_path: '(?i)(dev|local|test)'
+  why: A session cookie seen on an open network is enough to take over the account.
+  fix: Set it to true outside local development.
+  bad: ['SESSION_COOKIE_SECURE = False']
+  ok: ['SESSION_COOKIE_SECURE = True']
+- id: web-any-host
+  title: Any Host header is accepted
+  lens: access
+  cwe: CWE-644
+  severity: low
+  confidence: medium
+  langs: [python]
+  unless_path: '(?i)(dev|local|test)'
+  pattern: '^[ \t]*ALLOWED_HOSTS\s*=\s*\[\s*["'']\*["'']\s*\]'
+  why: Password-reset links can be made to point at another site.
+  fix: List your real host names.
+  bad: ['ALLOWED_HOSTS = ["*"]']
+  ok: ['ALLOWED_HOSTS = ["example.com"]']
+- id: nginx-old-tls
+  title: Outdated TLS versions are enabled
+  lens: infra
+  cwe: CWE-326
+  severity: medium
+  confidence: high
+  langs: [conf]
+  pattern: '\bssl_protocols\b[^;]{0,200}?\b(?:SSLv2|SSLv3|TLSv1(?:\.1)?)(?=[\s;])'
+  why: These versions have known attacks and browsers have dropped them.
+  fix: Use ssl_protocols TLSv1.2 TLSv1.3;
+  bad: ['ssl_protocols TLSv1 TLSv1.2;']
+  ok: ['ssl_protocols TLSv1.2 TLSv1.3;']
+- id: nginx-alias-traversal
+  title: Alias without a trailing slash exposes the parent folder
+  lens: files-network
+  cwe: CWE-22
+  severity: high
+  confidence: high
+  langs: [conf]
+  pattern: 'location\s+(?:\^~\s*)?(/[^\s{]*[^/\s{])\s*\{[^}]*\balias\s+[^;]+/;'
+  why: A request for /static../secret leaves the folder.
+  fix: 'End both with a slash: location /static/ { alias /srv/static/; }'
+  bad: ['location /static { alias /srv/static/; }']
+  ok: ['location /static/ { alias /srv/static/; }']
+- id: android-manifest-risk
+  title: Unsafe setting in the Android manifest
+  lens: client
+  cwe: CWE-489
+  severity: medium
+  confidence: high
+  langs: [xml]
+  files: ['**/AndroidManifest.xml']
+  pattern: 'android:debuggable="true"|android:usesCleartextTraffic="true"'
+  why: Debuggable builds can be inspected and changed on any phone; cleartext traffic can be read on the network.
+  fix: Remove the attribute; the build tools set debuggable for debug builds.
+  bad: ['<application android:debuggable="true">']
+  ok: ['<application android:label="x">']
+- id: ios-ats-off
+  title: iOS transport security is switched off
+  lens: client
+  cwe: CWE-319
+  severity: medium
+  confidence: high
+  langs: [xml, '']
+  files: ['**/*.plist']
+  pattern: '<key>NSAllowsArbitraryLoads</key>\s*<true\s*/>'
+  why: The app may send data over plain HTTP.
+  fix: Remove the key and add exceptions only for the hosts that need them.
+  bad: ['<key>NSAllowsArbitraryLoads</key><true/>']
+  ok: ['<key>NSAllowsArbitraryLoads</key><false/>']
