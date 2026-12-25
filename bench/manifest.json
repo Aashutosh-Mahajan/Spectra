@@ -1,0 +1,34 @@
+{
+  "harbor": {
+    "lines": 1261,
+    "files": 18,
+    "defects": 10,
+    "controls": 10,
+    "cross_file": 6,
+    "inputs_sha256": "980a5f99e65d412fe9a3483c3d5881d88aded1268d23e55464da160ef41130a7"
+  },
+  "relay": {
+    "lines": 1212,
+    "files": 21,
+    "defects": 10,
+    "controls": 10,
+    "cross_file": 8,
+    "inputs_sha256": "de930323dab22d4bcc19bab219220819ed9efa14632b48a3d6c0f76849cbd607"
+  },
+  "grove": {
+    "lines": 1259,
+    "files": 30,
+    "defects": 10,
+    "controls": 10,
+    "cross_file": 9,
+    "inputs_sha256": "b61adb0a15f952518504b48e7677631ee7626dc6b8c8ff729206e0bb78bb7dca"
+  },
+  "quay": {
+    "lines": 1219,
+    "files": 16,
+    "defects": 10,
+    "controls": 10,
+    "cross_file": 9,
+    "inputs_sha256": "1b2db177914caa427b2698d95e3b6368abd92b824ceb81ba449de49d8db26c03"
+  }
+}
