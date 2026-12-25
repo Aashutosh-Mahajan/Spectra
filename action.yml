@@ -1,0 +1,124 @@
+name: Spectra audit
+description: Finds security and reliability defects in a pull request or a whole project. Works without a key, and goes deeper with a coding agent.
+author: Aashutosh Mahajan
+branding:
+  icon: shield
+  color: purple
+
+inputs:
+  path:
+    description: The folder to audit.
+    default: "."
+  fail-on:
+    description: "Fail the build for findings of this severity or above: critical, high, medium, low, info or never."
+    default: high
+  agent:
+    description: "A coding agent that also reads the code, for example claude or codex. Its key belongs in the environment of this step. Empty: the static scan alone, which needs no key."
+    default: ""
+  agent-version:
+    description: The npm version of the agent, when this action has to install it.
+    default: latest
+  model:
+    description: The model of the agent.
+    default: ""
+  depth:
+    description: "How much the agent reads: quick, standard or deep."
+    default: ""
+  full:
+    description: Audit the whole project in pull requests too, not only the change.
+    default: "false"
+  args:
+    description: More options for `spectra ci`, separated by spaces.
+    default: ""
+  upload-sarif:
+    description: "Show the findings under Security > Code scanning. Needs the permission `security-events: write`."
+    default: "true"
+
+outputs:
+  findings:
+    description: How many findings are open.
+    value: ${{ steps.audit.outputs.findings }}
+  blocking:
+    description: How many findings fail the build.
+    value: ${{ steps.audit.outputs.blocking }}
+  sarif:
+    description: Path of the SARIF file.
+    value: ${{ steps.audit.outputs.sarif }}
+  html:
+    description: Path of the HTML report.
+    value: ${{ steps.audit.outputs.html }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      id: python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.12"
+        update-environment: false   # the project keeps its own Python
+
+    # The installing steps run outside the checkout: Python would import a logging.py that a pull request adds.
+    - name: Install Spectra
+      id: install
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      env:
+        PYTHON: ${{ steps.python.outputs.python-path }}
+      run: |
+        "$PYTHON" -I -m venv "$RUNNER_TEMP/spectra"
+        bin="$RUNNER_TEMP/spectra/bin"
+        [ -d "$bin" ] || bin="$RUNNER_TEMP/spectra/Scripts"
+        "$bin/python" -I -m pip install --quiet --disable-pip-version-check "$GITHUB_ACTION_PATH"
+        echo "bin=$bin" >> "$GITHUB_OUTPUT"
+
+    - name: Install the agent
+      if: inputs.agent != ''
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      env:
+        AGENT: ${{ inputs.agent }}
+        AGENT_VERSION: ${{ inputs.agent-version }}
+      run: |
+        case "$AGENT" in
+          claude) package=@anthropic-ai/claude-code ;;
+          codex) package=@openai/codex ;;
+          copilot) package=@github/copilot ;;
+          gemini) package=@google/gemini-cli ;;
+          opencode) package=opencode-ai ;;
+          qwen) package=@qwen-code/qwen-code ;;
+          *) echo "$AGENT has to be installed by a step before this one."; exit 0 ;;
+        esac
+        command -v "$AGENT" > /dev/null || npm install --global --no-fund --no-audit "$package@$AGENT_VERSION"
+
+    - name: Audit
+      id: audit
+      shell: bash
+      env:
+        BIN: ${{ steps.install.outputs.bin }}
+        FOLDER: ${{ inputs.path }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        AGENT: ${{ inputs.agent }}
+        AGENT_MODEL: ${{ inputs.model }}
+        DEPTH: ${{ inputs.depth }}
+        FULL: ${{ inputs.full }}
+        MORE: ${{ inputs.args }}
+      run: |
+        options=(--fail-on "$FAIL_ON" --output "$RUNNER_TEMP/spectra.sarif" --output "$RUNNER_TEMP/spectra.html")
+        [ -z "$AGENT" ] || options+=(--agent "$AGENT")
+        [ -z "$AGENT_MODEL" ] || options+=(--model "$AGENT_MODEL")
+        [ -z "$DEPTH" ] || options+=(--depth "$DEPTH")
+        [ "$FULL" != true ] || options+=(--full)
+        read -r -d '' -a more <<< "$MORE" || true  # may span several lines
+        "$BIN/spectra" ci "$FOLDER" "${options[@]}" "${more[@]}"
+
+    # Pull requests from forks may not write to code scanning, and private repositories may not have it.
+    - name: Show the findings under Security
+      if: >-
+        always() && inputs.upload-sarif == 'true' && steps.audit.outputs.sarif != ''
+        && github.event.pull_request.head.repo.full_name == github.event.pull_request.base.repo.full_name
+      continue-on-error: true
+      uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      with:
+        sarif_file: ${{ steps.audit.outputs.sarif }}
+        category: spectra

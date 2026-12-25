@@ -1,0 +1,7 @@
+- id: spectra
+  name: Spectra
+  description: Scans what is about to be committed. Static, so it needs no agent and no key.
+  entry: spectra ci --staged
+  language: python
+  pass_filenames: false
+  require_serial: true
