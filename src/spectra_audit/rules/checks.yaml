@@ -1,0 +1,129 @@
+# Rules that need structure rather than one regex. The code is in engine/checks.py.
+- id: docker-unpinned-base
+  title: Base image can change without notice
+  lens: pipeline
+  cwe: CWE-1357
+  severity: low
+  confidence: high
+  why: The next build may pull a different image, with different bugs.
+  fix: Pin a version and, for releases, a digest (image:1.2.3@sha256:…).
+- id: docker-runs-as-root
+  title: Container runs as root
+  lens: infra
+  cwe: CWE-250
+  severity: medium
+  confidence: medium
+  why: A bug in the application then gives root inside the container, which makes escaping it far easier.
+  fix: Create a user in the final stage and switch to it with USER.
+- id: gha-script-injection
+  title: Workflow runs text that an outsider controls
+  lens: pipeline
+  cwe: CWE-94
+  severity: critical
+  confidence: high
+  why: The expression is pasted into the script before the shell starts, so a crafted title or branch name becomes a command.
+  fix: Pass the value through env and use it as a quoted shell variable.
+- id: gha-untrusted-checkout
+  title: Privileged workflow checks out code from a pull request
+  lens: pipeline
+  cwe: CWE-829
+  severity: critical
+  confidence: high
+  why: This trigger has the repository's secrets and a write token, and the next step may run code from a stranger's fork.
+  fix: Use the pull_request trigger, or split the job so the privileged part never touches the fork's code.
+- id: gha-unpinned-action
+  title: Third-party action is not pinned to a commit
+  lens: pipeline
+  cwe: CWE-829
+  severity: low
+  confidence: high
+  why: A tag or branch can be moved, so a compromised maintainer account runs code with this workflow's secrets.
+  fix: Pin the full commit SHA and let Dependabot update it.
+- id: gha-broad-token
+  title: Workflow token can write to everything
+  lens: pipeline
+  cwe: CWE-250
+  severity: medium
+  confidence: high
+  why: Any compromised step can push code, change releases or edit packages.
+  fix: 'Set permissions: contents: read at the top and add single scopes to the job that needs them.'
+- id: gha-insecure-commands
+  title: Workflow allows insecure commands
+  lens: pipeline
+  cwe: CWE-77
+  severity: high
+  confidence: high
+  why: Any text printed to the log can then set environment variables and the PATH for later steps.
+  fix: Remove ACTIONS_ALLOW_UNSECURE_COMMANDS and use $GITHUB_ENV.
+- id: tf-open-ingress
+  title: Firewall lets the whole internet reach this port
+  lens: infra
+  cwe: CWE-284
+  severity: high
+  confidence: high
+  why: Remote-access and database ports are scanned constantly.
+  fix: Limit the source to your own ranges, or use a bastion or VPN.
+- id: py-blocking-in-async
+  title: Blocking call inside an async function
+  lens: reliability
+  cwe: CWE-834
+  severity: medium
+  confidence: high
+  why: The whole event loop stops until it returns, so every other request waits.
+  fix: Use the async version (asyncio.sleep, httpx.AsyncClient, asyncio.create_subprocess_exec) or asyncio.to_thread.
+- id: hidden-direction-marks
+  title: Invisible characters change how this code reads
+  lens: pipeline
+  cwe: CWE-1007
+  severity: high
+  confidence: high
+  why: Direction overrides make an editor show the code in a different order from the one the compiler sees.
+  fix: Delete the characters and find out who added them.
+- id: hidden-tag-characters
+  title: Hidden text in invisible Unicode characters
+  lens: ai
+  cwe: CWE-1427
+  severity: high
+  confidence: high
+  why: People cannot see these characters but language models read them, so they are used to smuggle instructions.
+  fix: Delete the characters and find out who added them.
+- id: text-for-ai-reviewers
+  title: Text tries to steer an automated reviewer
+  lens: ai
+  cwe: CWE-1427
+  severity: medium
+  confidence: medium
+  why: It asks a tool to skip or hide a problem. Someone may be trying to get a change past review.
+  fix: Read the code around it closely and remove the text.
+- id: secret-file-in-git
+  title: Credential file is committed to git
+  lens: crypto-secrets
+  cwe: CWE-538
+  severity: high
+  confidence: medium
+  why: Everyone with a copy of the repository has it, and it stays in the history after it is deleted. Spectra did not open the file.
+  fix: Rotate what it holds, run git rm --cached on it, and add it to .gitignore.
+- id: npm-no-lockfile
+  title: No lockfile for JavaScript dependencies
+  lens: pipeline
+  cwe: CWE-1357
+  severity: low
+  confidence: low
+  why: Each install may pick different versions, including one published a minute ago by an attacker.
+  fix: Commit the lockfile and install with npm ci.
+- id: vulnerable-dependency
+  title: Dependency with a known vulnerability
+  lens: pipeline
+  cwe: CWE-1395
+  severity: high
+  confidence: high
+  why: The installed version has a published security advisory.
+  fix: Upgrade to a fixed version.
+- id: malicious-dependency
+  title: Dependency is known malware
+  lens: pipeline
+  cwe: CWE-506
+  severity: critical
+  confidence: high
+  why: The package is listed as malicious. Every machine that installed it should be treated as compromised.
+  fix: Remove it, rebuild affected machines and rotate every credential they held.
