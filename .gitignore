@@ -8,6 +8,9 @@ dist/
 build/
 *.egg
 
+.pytest_cache/
+.ruff_cache/
+
 # Virtual environment
 venv/
 .venv/
@@ -16,8 +19,9 @@ env/
 # Environment variables
 .env
 
-# Storage (cloned repos + generated reports)
-storage/jobs/
+# Reports that Spectra writes when it audits this project, and the folder of its first versions
+.spectra/
+.audit-agent
 
 # IDE
 .vscode/
@@ -32,8 +36,5 @@ Thumbs.db
 # Logs
 *.log
 
-# WeasyPrint cache
-.weasyprint-cache/
-.audit-agent
+# Notes
 plan.md
-
