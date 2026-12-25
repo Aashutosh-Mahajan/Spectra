@@ -1,0 +1,271 @@
+# %ARGS% matches a balanced argument list. `unless` is checked against the matched lines.
+- id: py-flask-debug
+  title: Flask runs with the interactive debugger on
+  lens: infra
+  cwe: CWE-489
+  severity: high
+  confidence: high
+  langs: [python]
+  pattern: '\b(?!asyncio\b|anyio\b|trio\b)\w+\.run\(%ARGS%\bdebug\s*=\s*True'
+  why: The Werkzeug debugger lets anyone who can trigger an error run Python on the server.
+  fix: Read the flag from the environment and leave it off by default.
+  bad: ['app.run(host="0.0.0.0", debug=True)']
+  ok: ['app.run(debug=settings.DEBUG)', 'asyncio.run(main(), debug=True)']
+- id: py-django-debug
+  title: Django DEBUG is on in settings
+  lens: infra
+  cwe: CWE-489
+  severity: medium
+  confidence: medium
+  langs: [python]
+  files: ['**/settings.py', '**/settings/*.py']
+  unless_path: '(?i)(dev|local|test)\w*\.py$'
+  pattern: '^[ \t]*DEBUG\s*=\s*True\b'
+  why: Error pages show settings, SQL and local variables to visitors.
+  fix: 'Use DEBUG = os.environ.get("DEBUG") == "1".'
+  bad: ['DEBUG = True']
+  ok: ['DEBUG = env.bool("DEBUG", False)']
+- id: py-tls-verify-off
+  title: TLS certificate checks are disabled
+  lens: crypto-secrets
+  cwe: CWE-295
+  severity: high
+  confidence: high
+  langs: [python]
+  requires_file: '\b(?:(?:requests|niquests|grequests)\w*|httpx\w*|aiohttp|urllib3?|ssl|boto3|botocore|hvac|elasticsearch|opensearchpy|asyncpg|redis|cloudscraper|(?:Async)?OAuth[12](?:Session|Client)|(?:Async)?HTMLSession|CachedSession|ClientSession|AsyncClient|Session|Client)\b'
+  pattern: '\bverify=False\b|\bverify\s*=\s*False\s*[,)]|\.verify\s*=\s*False\b|_create_unverified_context\(|\bverify_mode\s*=\s*ssl\.CERT_NONE|\bcert_reqs\s*=\s*["'']?(?:ssl\.)?CERT_NONE|\bssl\s*=\s*False\s*\)'
+  unless: 'jwt\.decode|^[ \t]*(?:async\s+)?def\s|\.save\(|set_defaults|add_argument'
+  why: Anyone on the network path can read or change the traffic.
+  fix: Remove the override. For a private CA, pass its bundle with verify="/path/ca.pem".
+  bad: ['requests.get(url, verify=False)', 'ctx = ssl._create_unverified_context()', "import httpx\nclient.verify = False", 'requests.get(url, verify = False)', 'OAuth2Session(client_id).get(url, verify=False)']
+  ok: ['requests.get(url, verify="/etc/ca.pem")']
+- id: py-jwt-unverified
+  title: JWT is accepted without checking its signature
+  lens: access
+  cwe: CWE-347
+  severity: critical
+  confidence: high
+  langs: [python]
+  pattern: '\bjwt\.decode\(%ARGS%(?:verify_signature["'']?\s*:\s*False|verify\s*=\s*False|algorithms\s*=\s*\[[^\]]*["'']none["''])'
+  why: Anyone can write their own token and sign in as any user.
+  fix: Pass the key and an explicit algorithm list, for example algorithms=["RS256"].
+  bad: ['jwt.decode(token, options={"verify_signature": False})']
+  ok: ['jwt.decode(token, key, algorithms=["RS256"])']
+- id: py-weak-random
+  title: Predictable random numbers used for a secret
+  lens: crypto-secrets
+  cwe: CWE-338
+  severity: medium
+  confidence: medium
+  langs: [python]
+  pattern: '(?i)^(?=[^\n]*\brandom\.)[^\n]*(?:token|secret|password|passwd|otp|nonce|session_?id|api_?key|reset_code|verification_code)\w*\s*=[^\n=]*\brandom\.(?:choice|choices|randint|random|randrange|sample|getrandbits)\('
+  unless: '(?i)SystemRandom|secrets\.'
+  why: The random module can be predicted after seeing a few outputs.
+  fix: Use the secrets module, for example secrets.token_urlsafe(32).
+  bad: ['reset_token = "".join(random.choice(chars) for _ in range(20))']
+  ok: ['reset_token = secrets.token_urlsafe(32)', 'delay = random.random()']
+- id: py-fast-password-hash
+  title: Password hashed with a fast algorithm
+  lens: crypto-secrets
+  cwe: CWE-916
+  severity: high
+  confidence: medium
+  langs: [python]
+  pattern: '(?i)\bhashlib\.(?:md5|sha1|sha224|sha256|sha512|new)\([^\n]*(?:passw|pwd|passphrase)|(?:passw|pwd)\w*\s*=[^\n]*\bhashlib\.(?:md5|sha1|sha224|sha256|sha512)\('
+  unless: 'pbkdf2|hibp|pwnedpasswords'
+  why: A leaked table of fast hashes can be cracked at billions of guesses per second.
+  fix: Use argon2-cffi or bcrypt, or hashlib.scrypt with a random salt.
+  bad: ['hashlib.sha256(password.encode()).hexdigest()']
+  ok: ['hashlib.sha256(file_bytes).hexdigest()', 'bcrypt.hashpw(password.encode(), bcrypt.gensalt())']
+- id: py-extractall
+  title: Archive extracted without checking member paths
+  lens: files-network
+  cwe: CWE-22
+  severity: medium
+  confidence: medium
+  langs: [python]
+  requires_file: '\btarfile\b'
+  pattern: '\.extractall\(%ARGS%\)'
+  unless: 'filter\s*=|members\s*='
+  why: A tar entry named ../../x is written outside the target folder.
+  fix: Pass filter="data" (Python 3.12 and later, and patched 3.8 to 3.11).
+  bad: ["import tarfile\ntarfile.open(p).extractall(dest)"]
+  ok: ["import tarfile\ntarfile.open(p).extractall(dest, filter=\"data\")"]
+- id: py-xxe
+  title: XML parser resolves external entities
+  lens: files-network
+  cwe: CWE-611
+  severity: high
+  confidence: high
+  langs: [python]
+  pattern: 'XMLParser\(%ARGS%resolve_entities\s*=\s*True|feature_external_ges\s*,\s*True'
+  why: A document can read local files or make requests from the server.
+  fix: Use defusedxml, or set resolve_entities=False and no_network=True.
+  bad: ['parser = etree.XMLParser(resolve_entities=True)']
+  ok: ['parser = etree.XMLParser(resolve_entities=False, no_network=True)']
+- id: py-assert-security
+  title: Access check written as an assert
+  lens: access
+  cwe: CWE-617
+  severity: medium
+  confidence: medium
+  langs: [python]
+  pattern: '^[ \t]*assert\b[^\n]*\b(?:is_admin|is_staff|is_superuser|is_authenticated|has_perm\w*|has_role|owner_id|current_user|permission)\b'
+  why: Python removes asserts when it runs with -O, so the check disappears.
+  fix: Raise the framework's forbidden error instead.
+  bad: ['    assert current_user.is_admin']
+  ok: ['    if not current_user.is_admin: abort(403)']
+- id: py-shell-dynamic
+  title: Shell command assembled from variables
+  lens: injection
+  cwe: CWE-78
+  severity: medium
+  confidence: medium
+  langs: [python]
+  pattern: '\b(?:subprocess|sp)\.(?:run|call|check_call|check_output|Popen)\(\s*(?:f["'']|["''][^"''\n]*["'']\s*(?:%|\+|\.format)|\w+\s*\+)%ARGS%shell\s*=\s*True|\bos\.(?:system|popen)\(\s*(?:f["''][^"''\n]*\{|["''][^"''\n]*["'']\s*(?:%|\+|\.format))'
+  unless: 'shlex\.quote'
+  why: If any part can be influenced from outside, it can add its own commands.
+  fix: Pass a list of arguments and drop shell=True.
+  bad: ['subprocess.run(f"tar xf {name}", shell=True)', 'os.system("rm " + path)']
+  ok: ['subprocess.run(["tar", "xf", name])', 'os.system("clear")']
+- id: py-cors-credentials
+  title: Any website may send credentialed requests
+  lens: client
+  cwe: CWE-942
+  severity: high
+  confidence: high
+  langs: [python]
+  pattern: 'allow_origins\s*=\s*\[\s*["'']\*["'']\s*\](?=%ARGS%\ballow_credentials\s*=\s*True)|allow_credentials\s*=\s*True(?=%ARGS%\ballow_origins\s*=\s*\[\s*["'']\*["''])'
+  why: Starlette echoes the caller's origin in this setup, so any site can act as a signed-in user.
+  fix: List the exact origins you trust.
+  bad: ['app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True)']
+  ok: ['app.add_middleware(CORSMiddleware, allow_origins=["https://app.example.com"], allow_credentials=True)', 'app.add_middleware(CORSMiddleware, allow_origins=["*"])']
+- id: py-csrf-exempt
+  title: CSRF protection switched off for a view
+  lens: access
+  cwe: CWE-352
+  severity: medium
+  confidence: medium
+  langs: [python]
+  pattern: '@csrf_exempt\b|csrf_exempt\('
+  unless_file: '(?i)webhook|signature|hmac'
+  why: Another site can submit this form in a signed-in user's name.
+  fix: Remove the exemption, or authenticate the caller with a signature or token.
+  bad: ['@csrf_exempt']
+  ok: ["# checks the webhook signature\nsignature = 1\n@csrf_exempt"]
+- id: py-jinja-autoescape-off
+  title: Jinja2 environment without autoescaping
+  lens: client
+  cwe: CWE-79
+  severity: medium
+  confidence: medium
+  langs: [python]
+  pattern: '\b(?:jinja2\.)?Environment\(%ARGS%\)'
+  requires_file: '\bjinja2\b'
+  unless: 'autoescape\s*=\s*(?!False)|NativeEnvironment'
+  why: Values are placed into HTML as they are, so markup in them becomes part of the page.
+  fix: Pass autoescape=select_autoescape().
+  bad: ["import jinja2\nenv = jinja2.Environment(loader=l)"]
+  ok: ["import jinja2\nenv = jinja2.Environment(loader=l, autoescape=True)"]
+- id: py-ssh-any-host
+  title: SSH client accepts any host key
+  lens: crypto-secrets
+  cwe: CWE-295
+  severity: medium
+  confidence: high
+  langs: [python]
+  pattern: 'set_missing_host_key_policy\(\s*(?:paramiko\.)?(?:AutoAddPolicy|WarningPolicy)'
+  why: The first connection can be intercepted without anyone noticing.
+  fix: Load known hosts and use RejectPolicy.
+  bad: ['client.set_missing_host_key_policy(paramiko.AutoAddPolicy())']
+  ok: ['client.set_missing_host_key_policy(paramiko.RejectPolicy())']
+- id: py-mktemp
+  title: Temporary file name can be hijacked
+  lens: files-network
+  cwe: CWE-377
+  severity: low
+  confidence: high
+  langs: [python]
+  pattern: '\btempfile\.mktemp\('
+  why: Another local user can create the file between choosing the name and opening it.
+  fix: Use tempfile.NamedTemporaryFile or mkstemp.
+  bad: ['name = tempfile.mktemp()']
+  ok: ['fd, name = tempfile.mkstemp()']
+- id: py-secret-in-log
+  title: Secret written to the log
+  lens: crypto-secrets
+  cwe: CWE-532
+  severity: medium
+  confidence: medium
+  langs: [python]
+  pattern: '(?i)\b(?:log|logger|logging)\.(?:debug|info|warning|warn|error|critical|exception)\((?:[^\n]*\{[^}\n]*\b\w*(?:password|passwd|secret|api_?key|access_token|refresh_token|private_key)\b[^}\n]*\}|[^\n]*["'']\s*,[^\n"'']*\b\w*(?:password|passwd|secret|api_?key|access_token|refresh_token|private_key)\b\s*[,)])'
+  unless: '(?i)mask|redact|\[:\d\]|len\('
+  why: Logs are copied to more places, and read by more people, than the secret should be.
+  fix: Log an identifier, never the value.
+  bad: ['logger.info(f"login {user} {password}")', 'logger.debug("key %s", api_key)']
+  ok: ['logger.info("password reset for %s", user_id)']
+- id: py-swallowed-exception
+  title: Every error is silently ignored
+  lens: reliability
+  cwe: CWE-391
+  severity: low
+  confidence: high
+  langs: [python]
+  pattern: '^[ \t]*except(?:\s+(?:Exception|BaseException))?(?:\s+as\s+\w+)?\s*:\s*(?:\n\s*)?(?:pass|\.\.\.)\s*$'
+  why: Failures vanish, so bad data and outages are found much later.
+  fix: Catch the error you expect and log anything else.
+  bad: ["try:\n    x()\nexcept Exception:\n    pass"]
+  ok: ["try:\n    x()\nexcept KeyError:\n    pass"]
+- id: py-http-no-timeout
+  title: HTTP request without a timeout
+  lens: reliability
+  cwe: CWE-400
+  severity: low
+  confidence: high
+  langs: [python]
+  pattern: '\brequests\.(?:get|post|put|patch|delete|head|request)\(%ARGS%\)'
+  unless: 'timeout\s*=|\*\*'
+  why: requests waits forever by default, so one stuck server can use up every worker.
+  fix: Pass timeout=(3, 30) or a value that suits the call.
+  bad: ['r = requests.get(url)']
+  ok: ['r = requests.get(url, timeout=5)']
+- id: py-mutable-default
+  title: Mutable default argument is shared between calls
+  lens: reliability
+  cwe: CWE-665
+  severity: low
+  confidence: high
+  langs: [python]
+  pattern: '^[ \t]*(?:async\s+)?def\s+\w+\([^)\n]*=\s*(?:\[\s*\]|\{\s*\}|(?:list|dict|set)\(\s*\))'
+  unless: 'noqa'
+  why: The same list or dict is reused, so data from one call shows up in the next.
+  fix: Default to None and create the value inside the function.
+  bad: ['def add(x, items=[]):']
+  ok: ['def add(x, items=None):']
+- id: py-hmac-compare
+  title: Signature compared with ==
+  lens: crypto-secrets
+  cwe: CWE-208
+  severity: low
+  confidence: medium
+  langs: [python]
+  requires_file: '\bhmac\b'
+  pattern: '(?i)\b\w{0,40}(?:signature|hmac|digest|mac)\w{0,40}(?:\(\))?[ \t]{0,4}[!=]=[ \t]{0,4}(?:\w{1,40}\.){0,4}\w{0,40}(?:signature|sig|hmac|digest|expected|header|computed)'
+  unless: 'compare_digest|len\(|\bother\.'
+  why: The time taken reveals how many leading characters were right.
+  fix: Use hmac.compare_digest(a, b).
+  bad: ["import hmac\nif signature == expected_signature:\n    pass"]
+  ok: ["import hmac\nif hmac.compare_digest(signature, expected):\n    pass"]
+- id: py-token-in-url-or-hardcoded-key
+  title: Signing key is written in the code
+  lens: crypto-secrets
+  cwe: CWE-798
+  severity: high
+  confidence: medium
+  langs: [python]
+  pattern: '(?:\.secret_key|\bSECRET_KEY|\[["'']SECRET_KEY["'']\]|\bJWT_SECRET\w*|\bJWT_KEY)\s*=\s*["''](?!\s*["''])[^"''\n]{3,}["'']'
+  unless: '(?i)environ|getenv|config\(|change|example|insecure|your|placeholder|<|\{\{'
+  why: Anyone with the source can forge sessions and tokens.
+  fix: Read it from the environment and fail at startup when it is missing. Rotate the old key.
+  bad: ['app.secret_key = "s3cr3t-7381"']
+  ok: ['app.secret_key = os.environ["SECRET_KEY"]']

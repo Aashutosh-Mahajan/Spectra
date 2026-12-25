@@ -1,0 +1,367 @@
+# Java, Kotlin, Go, PHP, Ruby, C#, Rust, C and C++, Solidity
+- id: java-trust-all
+  title: TLS certificate checks are disabled
+  lens: crypto-secrets
+  cwe: CWE-295
+  severity: high
+  confidence: high
+  langs: [java, kotlin, scala, groovy]
+  pattern: 'void\s+checkServerTrusted\([^)]*\)[^{]*\{\s*\}|NoopHostnameVerifier|ALLOW_ALL_HOSTNAME_VERIFIER|TrustAllStrategy|[hH]ostnameVerifier\(\s*\(\s*\w+\s*,\s*\w+\s*\)\s*->\s*true'
+  why: Anyone on the network path can read or change the traffic.
+  fix: Use the default trust manager. For a private CA, load it into a trust store.
+  bad: ['public void checkServerTrusted(X509Certificate[] c, String a) {}', 'b.setSSLHostnameVerifier(NoopHostnameVerifier.INSTANCE)']
+  ok: ['factory.init(trustStore);']
+- id: java-weak-cipher
+  title: Broken or misused encryption
+  lens: crypto-secrets
+  cwe: CWE-327
+  severity: medium
+  confidence: high
+  langs: [java, kotlin, scala, groovy]
+  pattern: 'Cipher\.getInstance\(\s*"(?:DES|DESede|RC4|RC2|Blowfish|AES)(?:/ECB[^"]*)?"'
+  why: DES and RC4 are broken, and "AES" on its own means ECB, which shows patterns in the data.
+  fix: Use AES/GCM/NoPadding with a random 12-byte IV per message.
+  bad: ['Cipher.getInstance("AES")', 'Cipher.getInstance("DES/ECB/PKCS5Padding")']
+  ok: ['Cipher.getInstance("AES/GCM/NoPadding")']
+- id: java-xxe
+  title: XML parser resolves external entities
+  lens: files-network
+  cwe: CWE-611
+  severity: high
+  confidence: medium
+  langs: [java, kotlin, scala, groovy]
+  pattern: '(?:DocumentBuilderFactory|SAXParserFactory|XMLInputFactory|TransformerFactory|SchemaFactory)\.new(?:Instance|Factory|DefaultInstance)\(|new\s+SAXReader\(|new\s+SAXBuilder\('
+  unless_file: 'disallow-doctype-decl|FEATURE_SECURE_PROCESSING|SUPPORT_DTD|ACCESS_EXTERNAL_DTD|IS_SUPPORTING_EXTERNAL_ENTITIES|external-general-entities'
+  why: Java's XML parsers load external entities by default, so a document can read files or call internal services.
+  fix: Turn off DOCTYPE declarations with setFeature("http://apache.org/xml/features/disallow-doctype-decl", true).
+  bad: ['DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();']
+  ok: ["f = DocumentBuilderFactory.newInstance();\nf.setFeature(\"http://apache.org/xml/features/disallow-doctype-decl\", true);"]
+- id: java-csrf-off
+  title: CSRF protection is disabled
+  lens: access
+  cwe: CWE-352
+  severity: medium
+  confidence: medium
+  langs: [java, kotlin, scala, groovy]
+  pattern: '\bcsrf\(\)\s*\.disable\(\)|\bcsrf\(\s*\w+\s*->\s*\w+\.disable\(\)|AbstractHttpConfigurer::disable|CsrfConfigurer::disable'
+  unless_file: 'SessionCreationPolicy\.STATELESS|oauth2ResourceServer|formLogin\(\s*AbstractHttpConfigurer::disable'
+  why: Another site can submit requests in a signed-in user's name.
+  fix: Keep it on for cookie sessions. Only a stateless API with tokens in a header can do without it.
+  bad: ['http.csrf().disable();']
+  ok: ["http.csrf().disable().sessionManagement().sessionCreationPolicy(SessionCreationPolicy.STATELESS);"]
+- id: java-permit-all
+  title: Every route is open by default
+  lens: access
+  cwe: CWE-862
+  severity: high
+  confidence: medium
+  langs: [java, kotlin, scala, groovy]
+  pattern: 'anyRequest\(\)\s*\.permitAll\(\)'
+  why: A new endpoint is public until someone remembers to protect it.
+  fix: End the chain with anyRequest().authenticated() and list the public routes.
+  bad: ['auth.anyRequest().permitAll()']
+  ok: ['auth.requestMatchers("/health").permitAll().anyRequest().authenticated()']
+- id: java-weak-random
+  title: Predictable random numbers used for a secret
+  lens: crypto-secrets
+  cwe: CWE-338
+  severity: medium
+  confidence: medium
+  langs: [java, kotlin, scala, groovy, csharp]
+  pattern: '(?i)^(?=[^\n]*random)[^\n]*(?:token|secret|password|otp|nonce|session_?id|api_?key|resetcode)\w*\s*=[^\n=]*(?:new\s+(?:java\.util\.)?Random\(|Math\.random\(|RandomStringUtils\.random|Random\.Shared)'
+  why: java.util.Random and System.Random can be predicted after seeing a few outputs.
+  fix: Use SecureRandom, or RandomNumberGenerator in .NET.
+  bad: ['String token = "" + new Random().nextInt();']
+  ok: ['String token = hex(new SecureRandom().generateSeed(32));']
+- id: java-actuator-open
+  title: Every actuator endpoint is exposed over HTTP
+  lens: infra
+  cwe: CWE-200
+  severity: high
+  confidence: medium
+  langs: [properties, yaml]
+  pattern: 'management\.endpoints\.web\.exposure\.include\s*[=:]\s*["'']?\*|exposure:[ \t]*\n[ \t]+include:\s*["'']?\*'
+  why: /actuator/env and /actuator/heapdump hand out credentials and memory contents.
+  fix: Expose only health and info, and put the rest behind authentication.
+  bad: ['management.endpoints.web.exposure.include=*']
+  ok: ['management.endpoints.web.exposure.include=health,info']
+- id: go-tls-verify-off
+  title: TLS certificate checks are disabled
+  lens: crypto-secrets
+  cwe: CWE-295
+  severity: high
+  confidence: high
+  langs: [go]
+  pattern: 'InsecureSkipVerify\s*[:=]\s*true'
+  why: Anyone on the network path can read or change the traffic.
+  fix: Remove it. For a private CA, set RootCAs.
+  bad: ['&tls.Config{InsecureSkipVerify: true}']
+  ok: ['&tls.Config{RootCAs: pool}']
+- id: go-weak-random
+  title: Predictable random numbers used for a secret
+  lens: crypto-secrets
+  cwe: CWE-338
+  severity: medium
+  confidence: medium
+  langs: [go]
+  requires_file: '"math/rand(?:/v2)?"'
+  pattern: '(?i)^(?=[^\n]*\brand\.)[^\n]*(?:token|secret|password|otp|nonce|session_?id|apikey)[^\n]*\brand\.(?:Int|Intn|Int63|Read|Float64|Uint32|IntN|N)\w*\('
+  why: math/rand is not meant for secrets and can be predicted.
+  fix: Use crypto/rand.
+  bad: ["import \"math/rand\"\nfunc f() {\n\ttoken := rand.Intn(999999)\n}"]
+  ok: ["import \"math/rand\"\nfunc f() {\n\tdelay := rand.Intn(10)\n}"]
+- id: go-text-template-html
+  title: HTML rendered with text/template
+  lens: client
+  cwe: CWE-79
+  severity: high
+  confidence: medium
+  langs: [go]
+  requires_file: 'http\.ResponseWriter'
+  pattern: '"text/template"'
+  why: text/template does not escape, so user values become part of the page.
+  fix: Import html/template; the API is the same.
+  bad: ["import \"text/template\"\nfunc h(w http.ResponseWriter, r *http.Request) {}"]
+  ok: ["import \"html/template\"\nfunc h(w http.ResponseWriter, r *http.Request) {}"]
+- id: go-server-no-timeout
+  title: HTTP server without timeouts
+  lens: reliability
+  cwe: CWE-400
+  severity: low
+  confidence: high
+  langs: [go]
+  pattern: '\bhttp\.ListenAndServe(?:TLS)?\('
+  why: Slow clients can hold connections open until the server runs out of them.
+  fix: Create an http.Server with ReadHeaderTimeout, ReadTimeout and IdleTimeout.
+  bad: ['http.ListenAndServe(":8080", mux)']
+  ok: ['srv := &http.Server{Addr: ":8080", ReadHeaderTimeout: 5 * time.Second}']
+- id: php-fast-password-hash
+  title: Password hashed with a fast algorithm
+  lens: crypto-secrets
+  cwe: CWE-916
+  severity: high
+  confidence: high
+  langs: [php]
+  pattern: '(?i)\b(?:md5|sha1|crc32|hash)\(\s*(?:["'']\w+["'']\s*,\s*)?\$\w*(?:\[["''])?(?:pass|pwd)\w*|\bmd5\(\s*\$_(?:POST|REQUEST)\[["''](?:pass|pwd)\w*'
+  why: A leaked table of fast hashes can be cracked at billions of guesses per second.
+  fix: Use password_hash() and password_verify().
+  bad: ['$h = md5($password);', "$h = md5($_POST['password']);"]
+  ok: ['$h = password_hash($password, PASSWORD_DEFAULT);']
+- id: php-extract-request
+  title: Request values overwrite local variables
+  lens: injection
+  cwe: CWE-621
+  severity: high
+  confidence: high
+  langs: [php]
+  pattern: '\bextract\(\s*\$_(?:GET|POST|REQUEST|COOKIE)|\bparse_str\(\s*[^,()]+\)'
+  why: A caller can set any variable, including the ones that hold access decisions.
+  fix: Read each expected key by name.
+  bad: ['extract($_POST);']
+  ok: ['parse_str($query, $out);']
+- id: php-tls-verify-off
+  title: TLS certificate checks are disabled
+  lens: crypto-secrets
+  cwe: CWE-295
+  severity: high
+  confidence: high
+  langs: [php]
+  pattern: 'CURLOPT_SSL_VERIFY(?:PEER|HOST)\s*(?:,|=>)\s*(?:false|0)\b|["'']verify["'']\s*=>\s*false|verify_peer["'']\s*=>\s*false'
+  why: Anyone on the network path can read or change the traffic.
+  fix: Remove the override. For a private CA, set CURLOPT_CAINFO.
+  bad: ['curl_setopt($c, CURLOPT_SSL_VERIFYPEER, false);']
+  ok: ['curl_setopt($c, CURLOPT_SSL_VERIFYPEER, true);']
+- id: php-mass-assignment
+  title: Whole request written to a record
+  lens: access
+  cwe: CWE-915
+  severity: high
+  confidence: medium
+  langs: [php]
+  pattern: '(?:::create|->create|->update|->fill|->forceFill)\(\s*(?:\$request->all\(\)|request\(\)->all\(\)|\$_(?:POST|REQUEST))|\$guarded\s*=\s*\[\s*\]'
+  why: A caller can set fields the form never shows, such as is_admin.
+  fix: Use $request->validated() or $request->only([...]), and set $fillable.
+  bad: ['User::create($request->all());', 'protected $guarded = [];']
+  ok: ['User::create($request->validated());']
+- id: php-display-errors
+  title: PHP errors are shown to visitors
+  lens: infra
+  cwe: CWE-209
+  severity: low
+  confidence: medium
+  langs: [php, ini]
+  pattern: 'ini_set\(\s*["'']display_errors["'']\s*,\s*["'']?(?:1|on|true)|^[ \t]*display_errors\s*=\s*(?:On|1)\s*$'
+  why: Paths, queries and sometimes credentials end up on the page.
+  fix: Set display_errors to 0 and log_errors to 1 outside development.
+  bad: ["ini_set('display_errors', 1);"]
+  ok: ["ini_set('display_errors', 0);"]
+- id: rb-permit-all
+  title: Every parameter is allowed into the record
+  lens: access
+  cwe: CWE-915
+  severity: high
+  confidence: high
+  langs: [ruby]
+  pattern: '\bparams(?:\[[^\]]*\]|\.\w+\([^)]*\))*\.permit!|\.to_unsafe_h\b'
+  why: A caller can set fields the form never shows, such as admin.
+  fix: List the fields in permit(...).
+  bad: ['User.create(params.permit!)']
+  ok: ['User.create(params.require(:user).permit(:name))']
+- id: rb-csrf-off
+  title: CSRF protection switched off
+  lens: access
+  cwe: CWE-352
+  severity: medium
+  confidence: medium
+  langs: [ruby]
+  pattern: 'skip_before_action\s+:verify_authenticity_token|skip_forgery_protection'
+  unless_file: '(?i)webhook|ActionController::API|signature'
+  why: Another site can submit this form in a signed-in user's name.
+  fix: Remove the skip, or authenticate the caller with a signature or token.
+  bad: ['skip_before_action :verify_authenticity_token']
+  ok: ["class WebhooksController\n  skip_before_action :verify_authenticity_token"]
+- id: rb-tls-verify-off
+  title: TLS certificate checks are disabled
+  lens: crypto-secrets
+  cwe: CWE-295
+  severity: high
+  confidence: high
+  langs: [ruby]
+  pattern: 'OpenSSL::SSL::VERIFY_NONE|verify:\s*false\b|verify_ssl\s*[:=]>?\s*false'
+  why: Anyone on the network path can read or change the traffic.
+  fix: Use VERIFY_PEER and set ca_file for a private CA.
+  bad: ['http.verify_mode = OpenSSL::SSL::VERIFY_NONE']
+  ok: ['http.verify_mode = OpenSSL::SSL::VERIFY_PEER']
+- id: cs-tls-verify-off
+  title: TLS certificate checks are disabled
+  lens: crypto-secrets
+  cwe: CWE-295
+  severity: high
+  confidence: high
+  langs: [csharp, vb, fsharp]
+  pattern: 'DangerousAcceptAnyServerCertificateValidator|ServerCertificate(?:CustomValidationCallback|ValidationCallback)\s*\+?=\s*(?:delegate\s*(?:\([^)]*\))?\s*\{\s*return\s+true|\([^)]*\)\s*=>\s*(?:\{\s*return\s+)?true)|TrustServerCertificate\s*=\s*[Tt]rue'
+  why: Anyone on the network path can read or change the traffic.
+  fix: Remove the callback. Install a private CA in the machine's trust store.
+  bad: ['handler.ServerCertificateCustomValidationCallback = (m, c, ch, e) => true;']
+  ok: ['handler.CheckCertificateRevocationList = true;']
+- id: cs-binary-formatter
+  title: BinaryFormatter can run code while decoding
+  lens: injection
+  cwe: CWE-502
+  severity: high
+  confidence: high
+  langs: [csharp, vb, fsharp]
+  pattern: 'new\s+(?:BinaryFormatter|SoapFormatter|NetDataContractSerializer|LosFormatter|ObjectStateFormatter)\(|TypeNameHandling\s*=\s*TypeNameHandling\.(?:All|Auto|Objects|Arrays)'
+  why: Microsoft calls BinaryFormatter unsafe with any data; Json.NET type handling has the same problem.
+  fix: Use System.Text.Json with known types.
+  bad: ['var f = new BinaryFormatter();', 'TypeNameHandling = TypeNameHandling.All']
+  ok: ['JsonSerializer.Deserialize<User>(json)']
+- id: cs-jwt-checks-off
+  title: Token validation is partly switched off
+  lens: access
+  cwe: CWE-347
+  severity: high
+  confidence: high
+  langs: [csharp, vb, fsharp]
+  pattern: '\b(?:ValidateIssuerSigningKey|ValidateLifetime|RequireSignedTokens|RequireExpirationTime)\s*=\s*false'
+  why: Forged or expired tokens are accepted.
+  fix: Set these to true and provide the signing key.
+  bad: ['ValidateLifetime = false,']
+  ok: ['ValidateLifetime = true,']
+- id: cs-xxe
+  title: XML parser resolves external entities
+  lens: files-network
+  cwe: CWE-611
+  severity: high
+  confidence: medium
+  langs: [csharp, vb, fsharp]
+  pattern: 'DtdProcessing\s*=\s*DtdProcessing\.Parse|XmlResolver\s*=\s*new\s+XmlUrlResolver'
+  why: A document can read local files or make requests from the server.
+  fix: Use DtdProcessing.Prohibit and set XmlResolver to null.
+  bad: ['settings.DtdProcessing = DtdProcessing.Parse;']
+  ok: ['settings.DtdProcessing = DtdProcessing.Prohibit;']
+- id: rs-tls-verify-off
+  title: TLS certificate checks are disabled
+  lens: crypto-secrets
+  cwe: CWE-295
+  severity: high
+  confidence: high
+  langs: [rust]
+  pattern: 'danger_accept_invalid_(?:certs|hostnames)\(\s*true|SslVerifyMode::NONE'
+  why: Anyone on the network path can read or change the traffic.
+  fix: Remove it. For a private CA, use add_root_certificate.
+  bad: ['Client::builder().danger_accept_invalid_certs(true)']
+  ok: ['Client::builder().add_root_certificate(cert)']
+- id: c-unbounded-copy
+  title: Copy without a length limit
+  lens: memory
+  cwe: CWE-120
+  severity: medium
+  confidence: medium
+  langs: [c, cpp, objc]
+  pattern: '(?<![\w.>:])(?:strcpy|strcat|sprintf|vsprintf|stpcpy)\s*\('
+  why: Input longer than the buffer overwrites memory next to it.
+  fix: Use snprintf or strlcpy with the size of the destination.
+  bad: ['strcpy(buf, argv[1]);']
+  ok: ['snprintf(buf, sizeof buf, "%s", s);']
+- id: c-gets
+  title: gets() cannot be used safely
+  lens: memory
+  cwe: CWE-242
+  severity: high
+  confidence: high
+  langs: [c, cpp, objc]
+  pattern: '(?<![\w.>:])gets\s*\('
+  why: It writes past the buffer whenever a line is too long.
+  fix: Use fgets with the buffer size.
+  bad: ['gets(line);']
+  ok: ['fgets(line, sizeof line, stdin);']
+- id: c-format-string
+  title: Variable used as a format string
+  lens: memory
+  cwe: CWE-134
+  severity: high
+  confidence: medium
+  langs: [c, cpp, objc]
+  pattern: '(?<![\w.>:])(?:printf|syslog\s*\(\s*\w+\s*,|fprintf\s*\(\s*\w+\s*,)\s*\(?\s*(?!NULL)[a-z_]\w*(?:\[[^\]]*\]|->\w+)*\s*\)'
+  why: '%n and %s in the value read and write memory.'
+  fix: Print it with a fixed format, printf("%s", value).
+  bad: ['printf(user_input);', 'fprintf(stderr, msg);']
+  ok: ['printf("%s", user_input);']
+- id: c-system
+  title: Shell command assembled from variables
+  lens: injection
+  cwe: CWE-78
+  severity: medium
+  confidence: medium
+  langs: [c, cpp, objc]
+  pattern: '(?<![\w.>:])(?:system|popen)\s*\(\s*(?!")[A-Za-z_]'
+  why: If any part can be influenced from outside, it can add its own commands.
+  fix: Use posix_spawn or execv with an argument array.
+  bad: ['system(cmd);']
+  ok: ['system("clear");']
+- id: sol-tx-origin
+  title: Access check uses tx.origin
+  lens: access
+  cwe: CWE-863
+  severity: high
+  confidence: high
+  langs: [solidity]
+  pattern: '(?:require|if)\s*\([^;{]{0,300}\btx\.origin\b'
+  unless: 'tx\.origin\s*==\s*msg\.sender|msg\.sender\s*==\s*tx\.origin'
+  why: A contract the owner is tricked into calling passes this check.
+  fix: Use msg.sender.
+  bad: ['require(tx.origin == owner);']
+  ok: ['require(msg.sender == owner);']
+- id: sol-delegatecall
+  title: delegatecall to an address from a variable
+  lens: access
+  cwe: CWE-829
+  severity: high
+  confidence: low
+  langs: [solidity]
+  pattern: '\b\w+\.delegatecall\('
+  why: The called code runs with this contract's storage and balance.
+  fix: Restrict the target to an address only the owner can set.
+  bad: ['target.delegatecall(data);']
+  ok: ['target.call(data);']
