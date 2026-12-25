@@ -1,0 +1,12 @@
+name: Shift summary
+on:
+  pull_request:
+    paths:
+      - 'internal/**'
+permissions: write-all
+jobs:
+  summary:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Print shift heading
+        run: echo "Marina shift"

@@ -1,0 +1,13 @@
+name: Inventory
+on:
+  pull_request:
+    paths:
+      - 'ci/**'
+permissions:
+  contents: read
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Print inventory heading
+        run: echo "Berth inventory"

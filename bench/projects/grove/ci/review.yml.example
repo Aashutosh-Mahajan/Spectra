@@ -1,0 +1,18 @@
+name: Branch review
+on:
+  pull_request:
+    types: [opened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  summary:
+    runs-on: grove-paper-runner
+    steps:
+      - name: Record proposal
+        run: echo "${{ github.event.pull_request.title }}"
+      - name: Record author
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: printf '%s\n' "$AUTHOR"
