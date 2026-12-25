@@ -1,0 +1,4 @@
+# Settings for auditing Spectra with Spectra. `spectra init` writes a file that explains every setting.
+
+[audit]
+exclude = ["src/spectra_audit/rules/**", "tests/**", "bench/**"]    # deliberately flawed examples and private scoring data
