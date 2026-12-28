@@ -248,9 +248,11 @@ class Look:
         if self.stage is not None:
             self.stage.append((label, value))
 
-    def staged(self, body: RenderableType, lines: int) -> RenderableType:
-        """``body`` of so many lines, below the start screen when one is open and there is room."""
-        top = self.hero(self.stage, lines + 2) if self.stage is not None else None
+    def staged(self, body: RenderableType) -> RenderableType:
+        """``body`` below the start screen, when one is open and there is room."""
+        top = None
+        if self.stage is not None:
+            top = self.hero(self.stage, len(self.console.render_lines(body, pad=False)) + 3)
         return self.page(body if top is None else Group(Text(), Padding(top, (0, 0, 0, 2)), Text(), body))
 
     def close(self) -> None:

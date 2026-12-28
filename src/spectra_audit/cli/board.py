@@ -7,7 +7,6 @@ import time
 from contextlib import contextmanager
 
 from rich.console import Group, RenderableType
-from rich.live import Live
 from rich.padding import Padding
 from rich.table import Table
 from rich.text import Text
@@ -16,6 +15,7 @@ from spectra_audit.audit import judge
 from spectra_audit.audit.run import Audit, Halt
 from spectra_audit.cli import logo
 from spectra_audit.cli.look import BAD, Look, minutes, safe
+from spectra_audit.cli.steady import Steady
 from spectra_audit.core.models import Unit, order
 from spectra_audit.report.model import lens_coverage
 
@@ -44,9 +44,9 @@ def scanning(look: Look):
         row.append(_STEPS.get(name, name))
         if total > 1:
             row.append("  ").append_text(look.bar(done / total, 24)).append(f"  {done:,} of {total:,}", style="dim")
-        return look.staged(Padding(row, (0, 0, 0, 2)), 2)
+        return look.staged(Padding(row, (0, 0, 0, 2)))
 
-    with Live(get_renderable=draw, console=look.console, transient=True, refresh_per_second=10):
+    with Steady(get_renderable=draw, console=look.console, transient=True, refresh_per_second=10):
         def tell(name: str, done: int, total: int) -> None:
             state[:] = [name, done, total]
         yield tell
@@ -78,7 +78,7 @@ class Board:
         thread = threading.Thread(target=work, name="audit", daemon=True)
         thread.start()
         if self.look.live:
-            with Live(self.draw(), console=self.look.console, transient=True, auto_refresh=False,
+            with Steady(self.draw(), console=self.look.console, transient=True, auto_refresh=False,
                       vertical_overflow="crop") as live:
                 while thread.is_alive():
                     self._wait(thread, 0.2)

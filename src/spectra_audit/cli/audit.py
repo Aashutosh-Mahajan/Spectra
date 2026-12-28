@@ -86,7 +86,7 @@ def audit(look: Look, path: Path, diff: str, history: bool, fresh: bool, allow_o
     units, left_out = scanned.outlook(config)
     plan = _plan(look, scanned, config, None if ask else hunter, units, left_out)
     if ask:
-        if not agree(look, look.facts(plan), len(plan) + 1, "Start the audit?"):
+        if not agree(look, look.facts(plan), "Start the audit?"):
             raise Cancelled
         look.close()
         look.put(look.title(root.name, hunter.label))
@@ -176,7 +176,7 @@ def _pick_model(look: Look, agent: Agent, last: str | None) -> str:
 
     with look.busy(f"Asking {agent.name} for its models"):
         models = agent.models()
-    options = [Option(m.id, m.name or m.id, [m.id if m.name and m.name.lower() != m.id else "", m.note]) for m in models]
+    options = [Option(m.id, m.name or m.id, [m.note]) for m in models]
     # A short name from last time, such as haiku, starts at the version it stands for now.
     start = next((i for i, o in enumerate(options) if o.value == last), None)
     if start is None:

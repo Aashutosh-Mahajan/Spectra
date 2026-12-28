@@ -4,16 +4,18 @@ from __future__ import annotations
 
 import sys
 from dataclasses import dataclass, field
+from itertools import zip_longest
 from typing import Any
 
 import click
+from rich.cells import cell_len
 from rich.console import Group, RenderableType
-from rich.live import Live
 from rich.padding import Padding
 from rich.table import Table
 from rich.text import Text
 
 from spectra_audit.cli.look import Look, safe
+from spectra_audit.cli.steady import Steady
 
 _UP, _DOWN = {"\x1b[A", "\x1bOA", "\xe0H", "\x00H", "k"}, {"\x1b[B", "\x1bOB", "\xe0P", "\x00P", "j"}
 _HOME, _END = {"\x1b[H", "\x1bOH", "\x1b[1~", "\xe0G"}, {"\x1b[F", "\x1bOF", "\x1b[4~", "\xe0O"}
@@ -31,7 +33,7 @@ class Cancelled(click.exceptions.Exit):
     """The person left without choosing."""
 
     def __init__(self) -> None:
-        super().__init__(130)
+        super().__init__(0)  # leaving is a choice, not a failure
 
 
 def _draw(look: Look, question: str, options: list[Option], at: int, chosen: set[int] | None) -> RenderableType:
@@ -39,25 +41,29 @@ def _draw(look: Look, question: str, options: list[Option], at: int, chosen: set
     if look.stage is not None and (size := look.room(min(len(options), 5) + 7)):
         room = max(5, look.console.height - 9 - size[1])
     first = min(max(0, at - room + 2), max(0, len(options) - room))
-    rows = Table.grid(padding=(0, 2, 0, 0))
-    for index, option in list(enumerate(options))[first:first + room]:
+    table = [[safe(option.label), *(safe(fact, 70) for fact in option.facts)] for option in options]
+    widths = [max(map(cell_len, column)) for column in zip_longest(*table, fillvalue="")]
+    rows = []
+    for index in range(first, min(first + room, len(options))):
         here = index == at
-        cells = [Text(look.g.point if here else " ", style="bold")]
+        # One line each, however narrow the window is: what does not fit is cut at the end.
+        row = Text(f"{look.g.point if here else ' '}  ", style="bold", no_wrap=True, overflow="ellipsis")
         if chosen is not None:
-            cells.append(Text(look.g.on if index in chosen else look.g.off, style="" if index in chosen else "dim"))
-        cells.append(Text(safe(option.label), style="bold" if here else ""))
-        cells += [Text(safe(fact, 70), style="" if here else "dim") for fact in option.facts]
-        rows.add_row(*cells)
+            row.append(f"{look.g.on if index in chosen else look.g.off}  ", "not bold" if index in chosen else "not bold dim")
+        for column, (text, width) in enumerate(zip(table[index], widths, strict=False)):
+            row.append(text + " " * (width - cell_len(text) + 2), ("" if here else "not bold") if not column else
+                       "not bold" if here else "not bold dim")
+        row.rstrip()
+        rows.append(row)
     part = f"{first + 1}-{first + room} of {len(options)}, " if room < len(options) else ""
     keys = part + "up/down to move, " + ("space to tick, " if chosen is not None else "") + "enter to confirm, esc to leave"
-    menu = Group(Text(question, style="bold"), Text(), rows, Text(), Text(keys, style="dim", no_wrap=True, overflow="ellipsis"))
-    shown = min(room, len(options))
-    return look.staged(Padding(menu, (0 if look.blank or look.stage is not None else 1, 0, 0, 2)), shown + 5)
+    menu = Group(Text(question, style="bold"), Text(), *rows, Text(), Text(keys, style="dim", no_wrap=True, overflow="ellipsis"))
+    return look.staged(Padding(menu, (0 if look.blank or look.stage is not None else 1, 0, 0, 2)))
 
 
 def _keys(look: Look, question: str, options: list[Option], at: int, chosen: set[int] | None) -> tuple[int, set[int]]:
     """Run the list until the person confirms."""
-    with Live(_draw(look, question, options, at, chosen), console=look.console, transient=True, auto_refresh=False) as live:
+    with Steady(_draw(look, question, options, at, chosen), console=look.console, transient=True, auto_refresh=False) as live:
         while True:
             live.update(_draw(look, question, options, at, chosen), refresh=True)
             key = click.getchar()
@@ -107,15 +113,15 @@ def choose_many(look: Look, question: str, options: list[Option], ticked: set[in
     return [option.value for index, option in enumerate(options) if index in picked]
 
 
-def agree(look: Look, body: RenderableType, lines: int, question: str) -> bool:
-    """A last yes or no below something of so many lines, with the start screen still on top."""
+def agree(look: Look, body: RenderableType, question: str) -> bool:
+    """A last yes or no below something, with the start screen still on top."""
     if not look.live:
         look.put(body)
         return confirm(look, question)
 
     ask = Text.assemble((f"{look.g.point} ", "medium"), (question, "bold"), ("  enter to start, esc to leave", "dim"))
-    page = look.staged(Padding(Group(body, Text(), ask), (0, 0, 0, 2)), lines + 2)
-    with Live(page, console=look.console, transient=True, auto_refresh=False):
+    page = look.staged(Padding(Group(body, Text(), ask), (0, 0, 0, 2)))
+    with Steady(page, console=look.console, transient=True, auto_refresh=False):
         while True:
             key = click.getchar().lower()
             if key in _ENTER or key == "y":

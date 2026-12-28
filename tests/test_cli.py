@@ -5,8 +5,10 @@ import json
 import os
 import re
 import sys
+import time
 import tomllib
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 from conftest import write_tree
@@ -14,10 +16,12 @@ from rich.console import Console
 
 from spectra_audit import brand
 from spectra_audit.agents.catalog import BUILT_IN
+from spectra_audit.audit import stages
 from spectra_audit.brand import PALETTE
 from spectra_audit.cli import audit as audit_commands
 from spectra_audit.cli import doctor, logo, pick
 from spectra_audit.cli.app import cli, main
+from spectra_audit.cli.board import Board
 from spectra_audit.cli.look import _DARK, _LIGHT, Glyphs, Look
 from spectra_audit.cli.templates import GITLAB, PRE_COMMIT
 from spectra_audit.core import config, paths
@@ -431,3 +435,79 @@ def test_ticking_and_leaving(monkeypatch):
         pick.choose(look, "Which?", options)
     with pytest.raises(pick.Cancelled):
         pick.confirm(look, "Sure?")
+
+
+def _seen(text: str, height: int) -> tuple[list[str], int]:
+    """What a terminal of this height shows after ``text``, and how often it had to scroll."""
+    rows, x, y, scrolled = [""], 0, 0, 0
+    for code, count, kind, char in re.findall(r"(\x1b\[\??([\d;]*)([A-Za-z]))|([^\x1b])", text):
+        if kind == "A":
+            y = max(y - int(count or 1), 0)
+        elif kind == "K":
+            rows[y] = "" if count == "2" else rows[y][:x]
+        elif char == "\r":
+            x = 0
+        elif char == "\n":
+            x, y = 0, y + 1
+            if y == len(rows):
+                rows.append("")
+            if len(rows) > height:
+                rows.pop(0)
+                y, scrolled = y - 1, scrolled + 1
+        elif char:
+            rows[y] = rows[y][:x].ljust(x) + char + rows[y][x + 1:]
+            x += 1
+        assert code or char
+    return [row.rstrip() for row in rows], scrolled
+
+
+@pytest.mark.parametrize("height", [10, 16, 24, 30, 50])
+@pytest.mark.parametrize("width", [40, 60, 80, 120])
+def test_menus_stay_in_place(monkeypatch, height, width):
+    look = _screen(height, width)
+    options = [pick.Option(n, f"model {n}", ["For complex work and everyday tasks " * 2]) for n in range(16)]
+    look.open(("project", "shop"))
+    out, sizes, screens = look.console.file, [], []
+
+    def press() -> str:
+        sizes.append(len(out.getvalue()))
+        screens.append(_seen(out.getvalue(), height))
+        return "\xe0P" if len(sizes) < 12 else "\r"
+
+    monkeypatch.setattr(pick.click, "getchar", press)
+    assert pick.choose(look, "Which?", options) == 11
+    for at, (rows, scrolled) in enumerate(screens):
+        assert not scrolled and len(rows) < height
+        assert [row for row in rows if f"model {at} " in row + " " and look.g.point in row], (at, rows)
+        assert sum("Which?" in row for row in rows) == 1 and "to move" in rows[-1]
+    assert not any(_seen(out.getvalue(), height)[0])       # nothing is left behind
+    if height == 50:
+        assert max(b - a for a, b in zip(sizes, sizes[1:], strict=False)) < sizes[0] / 2  # the logo is not painted again
+
+
+@pytest.mark.parametrize(("height", "width"), [(12, 60), (24, 80), (30, 100), (50, 120)])
+def test_the_live_audit_stays_in_place(shop, monkeypatch, height, width):
+    ready = stages.prepare(shop, config.load(shop))
+    look, units, painted = _screen(height, width), ready.store.units(), []
+    out = look.console.file
+
+    def conduct() -> None:
+        for turn in range(5):
+            for index, unit in enumerate(units):
+                unit.status = "running" if index == turn % len(units) else "done" if index < turn else "pending"
+            time.sleep(0.25)
+            painted.append(out.getvalue())
+
+    work = Mock(store=Mock(wraps=ready.store), jobs=1, requested_jobs=1, halt=None, conduct=conduct)
+    work.store.units = lambda: units
+    work.stop.is_set.return_value = False
+    Board(look, work, "shop", "Fake").follow()
+    ready.store.close()
+    for text in painted:
+        text = text[:text.rfind("\x1b[?2026l")]  # up to the last whole repaint
+        rows, scrolled = _seen(text, height)
+        assert not scrolled and len(rows) < height
+        assert sum("spectra" in row or "project" in row for row in rows) <= 1
+    assert not any(_seen(out.getvalue(), height)[0])
+    if height == 50:
+        assert len(painted[-1]) < 3 * len(painted[0])  # only what changed is painted again
