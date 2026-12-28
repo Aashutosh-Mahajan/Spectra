@@ -354,7 +354,7 @@ def connect(agent: Agent, root: Path | None = None, skill: bool = True) -> Chang
     """Register Spectra, for you or (with ``root``) for everyone who works on that project."""
     if root is None and temporary():
         raise ConnectError("Spectra runs from a temporary environment, so agents could not find it later. Install it first, "
-                           "for example with `uv tool install spectra-audit`.")
+                           "for example with `uv tool install getspectra`.")
     change = _change(agent, root, remove=False)
     installed = _install_skill(agent) if skill and root is None else None
     return Change(change.path, change.action, change.backup, installed)

@@ -2,8 +2,6 @@
 
 ## 2.0.0
 
-Not yet published as a release. Install it from the `main` branch.
-
 ### New
 
 - Audits run in the coding agent you already use. No API key is entered into Spectra.
@@ -13,6 +11,7 @@ Not yet published as a release. Install it from the `main` branch.
 - A static scan for eight languages, credentials, configuration and vulnerable dependencies.
 - `spectra ci`, a GitHub action, and a baseline for older projects.
 - Reports as PDF, HTML, Markdown, JSON and SARIF. The PDF has a cover, contents, a summary and every finding in one layout.
+- On PyPI: `pip install getspectra`.
 - A new logo, and one set of colours in the terminal and the reports.
 
 ### Changed

@@ -32,12 +32,12 @@ Spectra audits a codebase for security and reliability defects, with the coding 
 You need Python 3.11 or newer, and a coding agent that is installed and signed in.
 
 ```sh
-pipx install git+https://github.com/Aashutosh-Mahajan/Spectra
+pip install getspectra
 cd your-project
 spectra
 ```
 
-(`uv tool install git+https://github.com/Aashutosh-Mahajan/Spectra` works too.)
+The package is called `getspectra`, the command `spectra`. `pipx install getspectra` or `uv tool install getspectra` keeps it apart from your other packages.
 
 Spectra asks which agent and model should do the audit, and offers to register itself inside that agent. Then it scans the project, shows how many sessions each depth takes, and starts when you say so. `spectra doctor` checks that everything is in place.
 
@@ -94,7 +94,7 @@ Claude Code, Codex and Antigravity were tested with the real programs, on Window
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: Aashutosh-Mahajan/Spectra@main
+      - uses: Aashutosh-Mahajan/Spectra@v2
         with:
           fail-on: high
 ```

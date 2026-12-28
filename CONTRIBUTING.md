@@ -39,4 +39,14 @@ The tests start real processes and speak real MCP, with a stand-in for the agent
 - Change the documents together with the behaviour. `tests/test_docs.py` checks their commands, options, settings and links.
 - Do not read the sealed projects in `bench` or their keys while working on what Spectra finds. [bench/README.md](bench/README.md) explains why.
 
+## Release a version
+
+For maintainers. A version on PyPI cannot be replaced, only followed by a new one.
+
+1. Set the version in `src/spectra_audit/__init__.py` and describe the changes in [CHANGELOG.md](CHANGELOG.md).
+2. Push to `main` and wait for the build to pass.
+3. Publish a release on GitHub whose tag is the version with a `v`, such as `v2.0.1`.
+
+The [release workflow](.github/workflows/release.yml) tests the package, puts it on PyPI and moves the tag `v2`.
+
 Be respectful and stay with the subject. Comments that attack people are removed.

@@ -1,12 +1,11 @@
 [build-system]
-requires = ["hatchling>=1.25"]
+requires = ["hatchling>=1.25", "hatch-fancy-pypi-readme>=24.1"]
 build-backend = "hatchling.build"
 
 [project]
-name = "spectra-audit"
-dynamic = ["version"]
+name = "getspectra"
+dynamic = ["version", "readme"]
 description = "Security and reliability audits of a codebase, run by the coding agent you already use"
-readme = "README.md"
 requires-python = ">=3.11"
 authors = [{ name = "Aashutosh Mahajan" }]
 keywords = ["security", "audit", "sast", "code-review", "mcp", "claude", "codex", "antigravity", "sarif", "ci"]
@@ -50,6 +49,15 @@ Issues = "https://github.com/Aashutosh-Mahajan/Spectra/issues"
 
 [tool.hatch.version]
 path = "src/spectra_audit/__init__.py"
+
+# PyPI shows the README too, and there links to files of the repository need their full address.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+fragments = [{ path = "README.md" }]
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\((?!https?:|mailto:|#)([^)\s]+)\)'
+replacement = '](https://github.com/Aashutosh-Mahajan/Spectra/blob/main/\1)'
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/spectra_audit"]

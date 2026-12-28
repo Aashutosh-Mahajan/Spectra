@@ -38,7 +38,7 @@ jobs:
         #   ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 """
 
-GITLAB = f"""\
+GITLAB = """\
 spectra:
   image: python:3.12-slim
   variables:
@@ -48,7 +48,7 @@ spectra:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   before_script:
     - apt-get update -qq && apt-get install -y -qq --no-install-recommends git
-    - pip install --quiet "spectra-audit @ git+{REPOSITORY}@v2"
+    - pip install --quiet "getspectra>=2,<3"
   script:
     - spectra ci --output spectra.html --output spectra.sarif
   artifacts:

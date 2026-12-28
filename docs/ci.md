@@ -10,17 +10,17 @@
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: Aashutosh-Mahajan/Spectra@main
+      - uses: Aashutosh-Mahajan/Spectra@v2
         with:
           fail-on: high
 ```
 
-The workflow that `spectra init` writes names `Spectra@v2`. That tag is not published yet, so change it to `Spectra@main` for now. To keep a build on one version, write the full commit id there instead.
+The workflow that `spectra init` writes names `Spectra@v2`. That tag follows the newest 2.x release. To keep a build on one version, write the full commit id there instead.
 
 That is the static scan: no key, no cost, about a minute. Findings show up as annotations in the pull request and under Security > Code scanning. With an agent the change is also read, together with the unchanged code that uses it or that it uses. That finds the defects in logic and permissions that no scanner sees, such as a helper that lost its check and now opens every route that calls it:
 
 ```yaml
-      - uses: Aashutosh-Mahajan/Spectra@main
+      - uses: Aashutosh-Mahajan/Spectra@v2
         with:
           fail-on: medium
           agent: claude
@@ -33,7 +33,7 @@ GitHub gives no secrets to pull requests from forks. If you accept those, keep t
 
 ## GitLab, commit hooks and other builds
 
-`spectra init --ci gitlab` and `spectra init --ci pre-commit` print what to add there. Both name version 2, which is not published as a tag yet: write `main` in place of `v2` for GitLab, and a full commit id in place of `v2.0.0` for the commit hook. The commit hook runs `spectra ci --staged`, which judges the tracked files that changed since the last commit. Anywhere else, run `spectra ci`:
+`spectra init --ci gitlab` and `spectra init --ci pre-commit` print what to add there. GitLab installs the newest 2.x release, the commit hook stays on the release it names. The commit hook runs `spectra ci --staged`, which judges the tracked files that changed since the last commit. Anywhere else, run `spectra ci`:
 
 ```sh
 spectra ci --fail-on high --output spectra.sarif --output spectra.html
