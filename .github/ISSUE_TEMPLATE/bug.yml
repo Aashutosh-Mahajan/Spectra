@@ -1,0 +1,32 @@
+name: Something does not work
+description: A crash, a wrong result, or an agent that does not start
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Remove code, keys and findings that others should not see. For a weakness in Spectra itself, read SECURITY.md first.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: repeat
+    attributes:
+      label: How can it be repeated?
+      description: The command, and a small made-up project if possible.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `spectra doctor`
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Spectra version and operating system
+      placeholder: 2.0.0, Windows 11

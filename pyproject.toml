@@ -44,6 +44,8 @@ spectra = "spectra_audit.cli.app:main"
 
 [project.urls]
 Homepage = "https://github.com/Aashutosh-Mahajan/Spectra"
+Documentation = "https://github.com/Aashutosh-Mahajan/Spectra/tree/main/docs"
+Changelog = "https://github.com/Aashutosh-Mahajan/Spectra/blob/main/CHANGELOG.md"
 Issues = "https://github.com/Aashutosh-Mahajan/Spectra/issues"
 
 [tool.hatch.version]
@@ -53,7 +55,7 @@ path = "src/spectra_audit/__init__.py"
 packages = ["src/spectra_audit"]
 
 [tool.hatch.build.targets.sdist]
-include = ["/src", "/tests", "/README.md", "/pyproject.toml", "/action.yml"]
+include = ["/src", "/tests", "/docs", "/README.md", "/CHANGELOG.md", "/CONTRIBUTING.md", "/SECURITY.md", "/pyproject.toml", "/action.yml"]
 
 [tool.ruff]
 line-length = 130

@@ -1,0 +1,25 @@
+name: Missed defect or false alarm
+description: Spectra overlooked something, or reported something that is fine
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Use a small made-up example, never code with an open weakness from a real project.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Which one?
+      options: [Missed defect, False alarm, Wrong severity]
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: The smallest example that shows it
+    validations:
+      required: true
+  - type: input
+    id: run
+    attributes:
+      label: Command, agent, model and depth
+      placeholder: spectra audit, Claude Code, sonnet, standard

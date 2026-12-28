@@ -1,4 +1,4 @@
-"""What the README says must work: commands, options, settings, examples and links."""
+"""What the documents say must work: commands, options, settings, examples and links."""
 
 import re
 import shlex
@@ -15,7 +15,10 @@ from spectra_audit.core import config
 from spectra_audit.engine.scan import catalog
 
 ROOT = Path(__file__).parent.parent
-README = (ROOT / "README.md").read_text("utf-8")
+PAGES = [ROOT / "README.md", ROOT / "CONTRIBUTING.md", ROOT / "SECURITY.md", ROOT / "CHANGELOG.md", ROOT / "bench/README.md",
+         *sorted((ROOT / "docs").glob("*.md"))]
+TEXTS = {page: page.read_text("utf-8") for page in PAGES}
+README = "\n".join(TEXTS[page] for page in PAGES if page.parent.name != "bench")
 BLOCKS = re.findall(r"^```(\w+)\n(.*?)^```", README, re.MULTILINE | re.DOTALL)
 COMMANDS = sorted({
     line.split("  #")[0].strip() for kind, body in BLOCKS if kind == "sh" for line in body.splitlines() if line.startswith("spectra")
@@ -29,14 +32,14 @@ def blocks(kind: str) -> list[str]:
 @pytest.mark.parametrize("line", COMMANDS)
 def test_commands(line):
     words = shlex.split(line)[1:]
-    if not words or words[0] in ("--help", "FOLDER"):
+    if not words or words[0] in ("--help", "--version", "FOLDER"):
         return
     if words == ["-d", "FOLDER"]:
         return  # how it was in version 1
     command = cli.commands[words[0]]
     known = {name: option for option in command.params if isinstance(option, click.Option) for name in option.opts}
     for word, value in zip(words[1:], words[2:] + [""], strict=False):
-        if word.startswith("-"):
+        if word.startswith("-") and word != "--help":
             assert word in known, f"{line}: {words[0]} has no option {word}"
             if isinstance(known[word].type, click.Choice):
                 assert value in known[word].type.choices, line
@@ -50,7 +53,7 @@ def test_options_named_alone():
 def test_settings(tmp_path, monkeypatch):
     monkeypatch.setenv("SPECTRA_HOME", str(tmp_path / "home"))
     (tmp_path / "home").mkdir()
-    agent, settings = blocks("toml")
+    agent, settings = sorted(blocks("toml"), key=lambda text: not text.startswith("[agents."))
     (tmp_path / "home/config.toml").write_text(agent, "utf-8")
     (tmp_path / "spectra.toml").write_text(settings, "utf-8")
     found = config.load(tmp_path)
@@ -71,7 +74,7 @@ def test_the_action_is_used_as_it_is_defined():
     action = yaml.safe_load((ROOT / "action.yml").read_text("utf-8"))
     steps = [step for block in blocks("yaml") for step in yaml.safe_load(block)]
     ours = [step for step in steps if "Spectra@" in step["uses"]]
-    assert len(ours) == 2 and all(set(step["with"]) <= set(action["inputs"]) for step in ours)
+    assert len(ours) == 3 and all(set(step["with"]) <= set(action["inputs"]) for step in ours)
 
 
 def test_every_agent_is_mentioned():
@@ -79,11 +82,18 @@ def test_every_agent_is_mentioned():
         assert (f"`{cls.id}`" if cls.headless else cls.name.removeprefix("JetBrains ")) in README, cls.id
 
 
-def test_links():
-    slugs = {re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-") for title in re.findall(r"^#+ (.+)$", README, re.MULTILINE)}
-    for target in re.findall(r"\]\(([^)]+)\)", README):
-        if target.startswith("#"):
-            assert target[1:] in slugs, target
-        else:
-            here = target.removeprefix("https://raw.githubusercontent.com/Aashutosh-Mahajan/Spectra/main/")
-            assert here.startswith("https://") or (ROOT / here).is_file(), target
+def slugs(text: str) -> set[str]:
+    return {re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-") for title in re.findall(r"^#+ (.+)$", text, re.MULTILINE)}
+
+
+@pytest.mark.parametrize("page", PAGES, ids=lambda page: page.relative_to(ROOT).as_posix())
+def test_links(page):
+    text = TEXTS[page]
+    for target in re.findall(r"\]\(([^)]+)\)", text) + re.findall(r'(?:href|src)="([^"]+)"', text):
+        here = target.removeprefix("https://raw.githubusercontent.com/Aashutosh-Mahajan/Spectra/main/")
+        if here.startswith("https://"):
+            continue
+        path, _, part = here.partition("#")
+        file = page if not path else (ROOT if here != target else page.parent) / path
+        assert file.is_file(), target
+        assert not part or part in slugs(file.read_text("utf-8")), target
