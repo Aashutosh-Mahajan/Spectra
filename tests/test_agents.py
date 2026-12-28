@@ -436,3 +436,25 @@ def test_a_throwaway_environment_is_not_registered(person, monkeypatch, path):
     with pytest.raises(registry.ConnectError, match="temporary environment"):
         registry.connect(Cursor())
     assert not (person / ".cursor").exists()
+
+
+def test_claude_models_name_their_version(tmp_path, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
+    for name in Claude.clouds:
+        monkeypatch.delenv(name, raising=False)
+    models = Claude().models()
+    assert [m.id for m in models] == ["claude-sonnet-5-6", "claude-opus-5-6", "claude-haiku-5-5", "claude-fable-5-2", ""]
+    assert models[1].name == "Opus 5.6"
+    (tmp_path / "settings.json").write_text('{"env": {"CLAUDE_CODE_USE_BEDROCK": "1"}}', "utf-8")
+    assert [(m.id, m.name) for m in Claude().models()][:3] == [("sonnet", "Sonnet"), ("opus", "Opus"), ("haiku", "Haiku")]
+
+
+@pytest.mark.parametrize(("last", "at"), [("haiku", 2), ("claude-opus-5-6", 1), ("", 4), (None, 0), ("gone", 0)])
+def test_the_model_menu_starts_at_the_last_choice(tmp_path, monkeypatch, last, at):
+    from spectra_audit.cli import audit, look, pick
+
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
+    for name in Claude.clouds:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(pick, "choose", lambda look, question, options, start: start)
+    assert audit._pick_model(look.Look(), Claude(), last) == at

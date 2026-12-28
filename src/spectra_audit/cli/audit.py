@@ -177,7 +177,10 @@ def _pick_model(look: Look, agent: Agent, last: str | None) -> str:
     with look.busy(f"Asking {agent.name} for its models"):
         models = agent.models()
     options = [Option(m.id, m.name or m.id, [m.id if m.name and m.name.lower() != m.id else "", m.note]) for m in models]
-    start = next((i for i, o in enumerate(options) if o.value == last), 0)
+    # A short name from last time, such as haiku, starts at the version it stands for now.
+    start = next((i for i, o in enumerate(options) if o.value == last), None)
+    if start is None:
+        start = next((i for i, o in enumerate(options) if last and last in o.value.split("-")), 0)
     picked = choose(look, f"Which {agent.name} model?", [*options, Option(None, "Another one", ["type its id"])], start)
     if picked is None:
         picked = click.prompt("  Model id").strip()

@@ -53,9 +53,11 @@ class Claude(Agent):
     reply_limit = 28_000
     efforts = ("low", "medium", "high", "xhigh", "max")
     known_models = (
-        Model("sonnet", "Sonnet", "good balance of depth and cost"), Model("opus", "Opus", "most thorough"),
-        Model("haiku", "Haiku", "fastest and cheapest"), Model("fable", "Fable"), DEFAULT,
+        Model("claude-sonnet-5-6", "Sonnet 5.6", "good balance of depth and cost"),
+        Model("claude-opus-5-6", "Opus 5.6", "most thorough"), Model("claude-haiku-5-5", "Haiku 5.5", "fastest and cheapest"),
+        Model("claude-fable-5-2", "Fable 5.2"), DEFAULT,
     )
+    clouds = tuple(f"CLAUDE_CODE_USE_{name}" for name in ("BEDROCK", "VERTEX", "FOUNDRY", "MANTLE"))
     secrets = ("ANTHROPIC_*", "CLAUDE_CODE_OAUTH_TOKEN")
     ci = "CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`) or ANTHROPIC_API_KEY"
     # Claude Code rewrites this file all the time, so it is only read here; changes go through `claude mcp`.
@@ -63,8 +65,15 @@ class Claude(Agent):
                   skills=home("skills", env="CLAUDE_CONFIG_DIR", default=".claude"))
 
     def keeps(self, name: str) -> bool:
-        cloud = any(os.environ.get(f"CLAUDE_CODE_USE_{c}") for c in ("BEDROCK", "VERTEX", "FOUNDRY", "MANTLE"))
+        cloud = any(os.environ.get(name) for name in self.clouds)
         return super().keeps(name) or (cloud and name.startswith(("AWS_", "GOOGLE_", "AZURE_")))
+
+    def models(self) -> list[Model]:
+        """The exact versions. Cloud providers have ids of their own for them, so there the short names are offered."""
+        settings = {**os.environ, **self.sign_in()[0]}
+        if any(settings.get(name) for name in self.clouds):
+            return [replace(m, id=m.id.split("-")[1], name=m.name.split()[0]) if m.id else m for m in self.known_models]
+        return list(self.known_models)
 
     def own_command(self, root: Path | None) -> bool:
         return root is None
