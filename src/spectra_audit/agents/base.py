@@ -99,14 +99,15 @@ class Agent:
     def installed(self) -> bool:
         return bool(self.command())
 
-    def tell(self, args: list[str], timeout: float = 30) -> str | None:
-        """Run one of the agent's own commands. Its output, or ``None`` when it failed."""
+    def tell(self, args: list[str], timeout: float = 30, said: str = "", extra: dict[str, str] | None = None) -> str | None:
+        """Run one of the agent's own commands and give it ``said`` as input. Its output, or ``None`` when it failed."""
         command = self.command()
         if not command:
             return None
         try:
-            done = subprocess.run([*command, *args], capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL,
-                                  env=self.environment(), check=False, **programs.hidden())
+            given: dict[str, Any] = {"input": said.encode()} if said else {"stdin": subprocess.DEVNULL}
+            done = subprocess.run([*command, *args], **given, capture_output=True, timeout=timeout,
+                                  env=self.environment(extra), check=False, **programs.hidden())
         except (OSError, subprocess.TimeoutExpired):
             return None
         return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else None

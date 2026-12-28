@@ -48,8 +48,9 @@ def _draw(look: Look, question: str, options: list[Option], at: int, chosen: set
         cells.append(Text(safe(option.label), style="bold" if here else ""))
         cells += [Text(safe(fact, 70), style="" if here else "dim") for fact in option.facts]
         rows.add_row(*cells)
-    keys = "up/down to move, " + ("space to tick, " if chosen is not None else "") + "enter to confirm, esc to leave"
-    menu = Group(Text(question, style="bold"), Text(), rows, Text(), Text(keys, style="dim"))
+    part = f"{first + 1}-{first + room} of {len(options)}, " if room < len(options) else ""
+    keys = part + "up/down to move, " + ("space to tick, " if chosen is not None else "") + "enter to confirm, esc to leave"
+    menu = Group(Text(question, style="bold"), Text(), rows, Text(), Text(keys, style="dim", no_wrap=True, overflow="ellipsis"))
     shown = min(room, len(options))
     return look.staged(Padding(menu, (0 if look.blank or look.stage is not None else 1, 0, 0, 2)), shown + 5)
 

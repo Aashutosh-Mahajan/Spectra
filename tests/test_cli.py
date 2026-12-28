@@ -379,6 +379,7 @@ def test_the_start_screen_fits(height, width):
     look.console.print(pick._draw(look, "Which?", [pick.Option(n, f"model {n}") for n in range(30)], 17, None))
     text = look.console.file.getvalue()
     assert text.count("\n") <= max(height, 11) and "model 17" in text
+    assert (" of 30, up/down" in text) == (text.count("model ") < 30)  # a list that goes on says so
 
 
 def test_terminal_and_reports_show_the_same_knot():

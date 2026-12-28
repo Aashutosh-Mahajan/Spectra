@@ -69,11 +69,45 @@ class Claude(Agent):
         return super().keeps(name) or (cloud and name.startswith(("AWS_", "GOOGLE_", "AZURE_")))
 
     def models(self) -> list[Model]:
-        """The exact versions. Cloud providers have ids of their own for them, so there the short names are offered."""
-        settings = {**os.environ, **self.sign_in()[0]}
-        if any(settings.get(name) for name in self.clouds):
+        """What Claude Code offers this account, the current versions first. If it does not say, those known here."""
+        env = self.sign_in()[0]
+        question = {"type": "control_request", "request_id": "models", "request": {"subtype": "initialize"}}
+        # Only the greeting that programs exchange with it at the start. There is no prompt, so no model is used.
+        answer = self.tell(["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--tools", "",
+                            "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands",
+                            "--no-session-persistence"], 20, json.dumps(question) + "\n", env)
+        if found := self.offered(answer or ""):
+            return found
+        if any({**os.environ, **env}.get(name) for name in self.clouds):  # they have ids of their own, but know the short names
             return [replace(m, id=m.id.split("-")[1], name=m.name.split()[0]) if m.id else m for m in self.known_models]
         return list(self.known_models)
+
+    @staticmethod
+    def offered(answer: str) -> list[Model]:
+        """The models in the reply to the greeting."""
+        listed: Any = None
+        for line in answer.splitlines():
+            try:
+                event = json.loads(line)
+                if event["type"] == "control_response":
+                    listed = event["response"]["response"]["models"]
+            except (ValueError, KeyError, TypeError):
+                continue
+        current, older, default = {}, {}, DEFAULT
+        for item in listed if isinstance(listed, list) else []:
+            if not isinstance(item, dict):
+                continue
+            ref, name = item.get("resolvedModel") or item.get("value"), item.get("displayName")
+            note = item.get("description") or ""
+            if not all(isinstance(text, str) for text in (ref, name, note)) or not ref:
+                continue
+            if item.get("value") == "default":
+                default = replace(DEFAULT, note=note.split(" \u00b7 ")[0])
+            else:
+                (older if item.get("overflow") else current).setdefault(ref, Model(ref, name, note))
+        found = sorted(current.values(), key=lambda m: "sonnet" not in m.id)  # the balanced one is where the menu starts
+        found += [m for ref, m in older.items() if ref not in current]
+        return [*found, default] if found else []
 
     def own_command(self, root: Path | None) -> bool:
         return root is None

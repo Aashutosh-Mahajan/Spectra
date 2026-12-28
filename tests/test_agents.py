@@ -438,23 +438,49 @@ def test_a_throwaway_environment_is_not_registered(person, monkeypatch, path):
     assert not (person / ".cursor").exists()
 
 
-def test_claude_models_name_their_version(tmp_path, monkeypatch):
+def _greeting(models) -> str:
+    return '{"type": "system"}\nnot json\n' + json.dumps({"type": "control_response", "response": {"response": {"models": models}}})
+
+
+OFFERED = [
+    {"value": "default", "resolvedModel": "claude-opus-5-7", "displayName": "Default (recommended)", "description": "Opus 5.7 \u00b7 For complex work"},
+    {"value": "opus", "resolvedModel": "claude-opus-5-7", "displayName": "Opus 5.7", "description": "For complex work"},
+    {"value": "claude-opus-5-6", "resolvedModel": "claude-opus-5-6", "displayName": "Opus 5.6", "overflow": True},
+    {"value": "sonnet", "resolvedModel": "claude-sonnet-5-6", "displayName": "Sonnet 5.6"},
+    {"value": "haiku", "displayName": 7}, "odd",
+]
+
+
+@pytest.fixture
+def claude(tmp_path, monkeypatch):
+    """Claude Code without your settings, that answers what a test puts in the list."""
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
     for name in Claude.clouds:
         monkeypatch.delenv(name, raising=False)
+    answer = [None]
+    monkeypatch.setattr(Claude, "tell", lambda self, args, timeout=30, said="", extra=None: answer[0])
+    return answer
+
+
+def test_claude_says_which_models_it_has(claude):
+    claude[0] = _greeting(OFFERED)
     models = Claude().models()
-    assert [m.id for m in models] == ["claude-sonnet-5-6", "claude-opus-5-6", "claude-haiku-5-5", "claude-fable-5-2", ""]
-    assert models[1].name == "Opus 5.6"
+    assert [(m.id, m.name) for m in models] == [
+        ("claude-sonnet-5-6", "Sonnet 5.6"), ("claude-opus-5-7", "Opus 5.7"), ("claude-opus-5-6", "Opus 5.6"), ("", "Agent's default")]
+    assert models[-1].note == "Opus 5.7"
+
+
+@pytest.mark.parametrize("answer", [None, "", "error", _greeting([]), _greeting(None), _greeting(["x"]), '{"type": "control_response"}', "[1]"])
+def test_claude_models_without_an_answer(claude, tmp_path, answer):
+    claude[0] = answer
+    assert Claude().models() == list(Claude.known_models)
     (tmp_path / "settings.json").write_text('{"env": {"CLAUDE_CODE_USE_BEDROCK": "1"}}', "utf-8")
     assert [(m.id, m.name) for m in Claude().models()][:3] == [("sonnet", "Sonnet"), ("opus", "Opus"), ("haiku", "Haiku")]
 
 
 @pytest.mark.parametrize(("last", "at"), [("haiku", 2), ("claude-opus-5-6", 1), ("", 4), (None, 0), ("gone", 0)])
-def test_the_model_menu_starts_at_the_last_choice(tmp_path, monkeypatch, last, at):
+def test_the_model_menu_starts_at_the_last_choice(claude, monkeypatch, last, at):
     from spectra_audit.cli import audit, look, pick
 
-    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
-    for name in Claude.clouds:
-        monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(pick, "choose", lambda look, question, options, start: start)
     assert audit._pick_model(look.Look(), Claude(), last) == at
