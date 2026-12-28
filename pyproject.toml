@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling>=1.25", "hatch-fancy-pypi-readme>=24.1"]
+requires = ["hatchling>=1.27", "hatch-fancy-pypi-readme>=24.1"]
 build-backend = "hatchling.build"
 
 [project]
@@ -7,6 +7,8 @@ name = "getspectra"
 dynamic = ["version", "readme"]
 description = "Security and reliability audits of a codebase, run by the coding agent you already use"
 requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Aashutosh Mahajan" }]
 keywords = ["security", "audit", "sast", "code-review", "mcp", "claude", "codex", "antigravity", "sarif", "ci"]
 classifiers = [
@@ -63,7 +65,7 @@ replacement = '](https://github.com/Aashutosh-Mahajan/Spectra/blob/main/\1)'
 packages = ["src/spectra_audit"]
 
 [tool.hatch.build.targets.sdist]
-include = ["/src", "/tests", "/docs", "/README.md", "/CHANGELOG.md", "/CONTRIBUTING.md", "/SECURITY.md", "/pyproject.toml", "/action.yml"]
+include = ["/src", "/tests", "/docs", "/README.md", "/LICENSE", "/CHANGELOG.md", "/CONTRIBUTING.md", "/SECURITY.md", "/pyproject.toml", "/action.yml"]
 
 [tool.ruff]
 line-length = 130

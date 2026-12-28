@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Spectra is under the [MIT license](LICENSE).
+
 ## 2.0.0
 
 ### New

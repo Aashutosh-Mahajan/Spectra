@@ -137,3 +137,7 @@ Spectra 1 asked for an OpenAI key and kept it in `.spectra/.env` in each project
 ## Contributing
 
 Problems and ideas are welcome as [issues](https://github.com/Aashutosh-Mahajan/Spectra/issues). [CONTRIBUTING.md](CONTRIBUTING.md) explains how to set up the project and send a change, [SECURITY.md](SECURITY.md) how to report a weakness in Spectra.
+
+## License
+
+Spectra is free to use, change and share under the [MIT license](LICENSE).

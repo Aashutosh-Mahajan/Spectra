@@ -50,6 +50,7 @@ The tests start real processes and speak real MCP, with a stand-in for the agent
 - Talk about larger changes in an issue first.
 - Keep a pull request to one subject and say why the change is needed.
 - Write `Closes #12` in the description when it settles an issue.
+- Your change comes under the [MIT license](LICENSE) of the project.
 - Add a test that fails without your change.
 - `pytest` and `ruff check .` have to pass. The build repeats them on Windows, macOS and Linux.
 - Change the documents together with the behaviour. `tests/test_docs.py` checks their commands, options, settings and links.
