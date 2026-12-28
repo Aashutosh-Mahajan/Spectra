@@ -99,9 +99,9 @@ def code(look: Look, item: Finding) -> Table:
 def result(look: Look, report: Report, files: list[Path], halt: Halt | None = None, gate: bool = False) -> None:
     """The end of an audit or a scan."""
     who = report.agent + (f" ({report.model})" if report.model else "") if report.reviewed else "static scan"
-    look.gap()
-    look.put(look.title(report.name, who, right=spoken(report.seconds)))
-    look.gap()
+    facts = ("project", report.name), ("by", who), ("took", spoken(report.seconds))
+    if not look.live or not look.banner(*facts, below=12):
+        look.head(report.name, who, right=spoken(report.seconds))
     if halt:
         look.put(Text(f"{report.ended} {_ADVICE.get(halt.reason, '')}", style=WARN))
         look.gap()

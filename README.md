@@ -143,6 +143,8 @@ spectra runs                # earlier audits
 
 In a connected agent, "Fix F3 from the last Spectra audit" works as well.
 
+The terminal colours suit a dark background. Set `SPECTRA_THEME=light` for a light one and `NO_COLOR=1` for no colours.
+
 To accept a finding where it is, write the reason next to the code. The brackets take a rule, a CWE or a lens:
 
 ```python

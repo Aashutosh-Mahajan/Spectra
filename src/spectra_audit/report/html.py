@@ -13,12 +13,13 @@ import re
 from html import escape
 
 from spectra_audit import skills
+from spectra_audit.brand import NIGHT, emblem
 from spectra_audit.core.models import SEVERITIES, Finding
 from spectra_audit.core.text import clean, one_line, plural
 from spectra_audit.report import markdown
 from spectra_audit.report.model import Report
 
-_ICONS = {
+ICONS = {
     "critical": '<path d="M5.2 1h5.6L15 5.2v5.6L10.8 15H5.2L1 10.8V5.2z"/>',
     "high": '<path d="M8 1.2 15.4 14.4H.6z"/>',
     "medium": '<path d="M8 .8 15.2 8 8 15.2.8 8z"/>',
@@ -27,21 +28,22 @@ _ICONS = {
 }
 
 STYLE = """
-:root{color-scheme:light dark;--page:#f6f7f9;--card:#fff;--ink:#15181c;--soft:#59616d;--line:#e1e5ea;--sunk:#f2f4f7;
---accent:#257de0;--link:#1b64be;--track:#dde6f1;--hit:#fdf0dc;--critical:#dc3c3d;--high:#f18a59;--medium:#fbb315;--low:#7b8ea8;
-  --info:#8a94a3;
+:root{color-scheme:light dark;--page:#fff;--card:#fff;--ink:#0C0420;--soft:#7B466A;--line:#D391B0;--sunk:#fff;
+--accent:#9F6496;--link:#5D3C64;--track:#D391B0;--hit:#D391B0;--critical:#0C0420;--high:#5D3C64;--medium:#9F6496;--low:#BA6E8F;
+  --info:#D391B0;
 --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
 --mono:ui-monospace,"Cascadia Code","SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
-@media (prefers-color-scheme:dark){:root{--page:#0f1114;--card:#171a1e;--ink:#e8ebef;--soft:#a2aab6;--line:#2a2f36;--sunk:#111417;
---accent:#338ced;--link:#6aabf1;--track:#26323f;--hit:#33291a;--low:#8fa3be;--info:#8a94a3}}
+@media (prefers-color-scheme:dark){:root{--page:#0C0420;--card:#0C0420;--ink:#D391B0;--soft:#BA6E8F;--line:#5D3C64;--sunk:#0C0420;
+--accent:#BA6E8F;--link:#D391B0;--track:#5D3C64;--hit:#5D3C64;--critical:#D391B0;--high:#BA6E8F;--medium:#9F6496;--low:#7B466A;
+  --info:#5D3C64}}
 *{box-sizing:border-box}
 html{scroll-padding-top:5rem;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--page);color:var(--ink);font:16px/1.6 var(--sans)}
-.band{height:4px;display:flex}.band i{flex:1}
 main,header,footer{max-width:62rem;margin:0 auto;padding:0 1.5rem}
-header{padding-top:2.5rem}
-.mark{display:flex;align-items:center;gap:.6rem;font-size:.9rem;color:var(--soft)}
-.mark svg{width:1.35rem;height:1.35rem;flex:none}
+.top{background:#0C0420;color:#D391B0;border-bottom:1px solid #5D3C64}
+.top header{display:grid;grid-template-columns:1fr auto;gap:0 2.5rem;align-items:center;padding-top:2.6rem;padding-bottom:2.6rem}
+.top .about,.top .mark{color:#BA6E8F}.top .emblem{width:12rem;height:12rem;grid-row:1/3;grid-column:2}
+.mark{font-size:.85rem;letter-spacing:.28em;text-transform:uppercase}
 h1{font-size:1.15rem;font-weight:600;margin:1.6rem 0 .2rem;overflow-wrap:anywhere}
 .headline{font-size:clamp(1.7rem,4.2vw,2.5rem);line-height:1.15;letter-spacing:-.022em;font-weight:650;margin:0;text-wrap:balance}
 .about{color:var(--soft);font-size:.9rem;margin:.8rem 0 0}
@@ -107,16 +109,18 @@ th,td{padding:.45rem .8rem .45rem 0;border-bottom:1px solid var(--line)}
 .bar{width:38%}.bar div{height:8px;border-radius:4px;background:var(--track)}
 .bar i{display:block;height:8px;border-radius:4px;background:var(--accent)}
 footer{color:var(--soft);font-size:.88rem;padding-top:3rem;padding-bottom:3rem}
-@media (max-width:640px){.tiles{grid-template-columns:repeat(auto-fit,minmax(5.6rem,1fr))}.tile b{font-size:1.5rem}
+@media (max-width:640px){.top header{grid-template-columns:1fr}.top .emblem{width:6rem;height:6rem;
+  grid-row:auto;grid-column:1;order:-1}
+.tiles{grid-template-columns:repeat(auto-fit,minmax(5.6rem,1fr))}.tile b{font-size:1.5rem}
 .finding>summary{grid-template-columns:1rem 1fr auto}.id{display:none}.where{grid-column:2}.body{padding-left:.3rem}
   .bar{width:26%}.shown{margin-left:0}.tools{position:static}html{scroll-padding-top:0}
 .entries thead{display:none}.entries tr{display:grid;grid-template-columns:1fr auto;gap:.3rem .8rem;padding:.8rem 0;
   border-bottom:1px solid var(--line)}
 .entries td,.entries td:first-child{border:0;padding:0;width:auto}.entries td:nth-child(2){grid-area:2/1/3/3}}
-@media print{:root{--page:#fff;--card:#fff;--ink:#000;--soft:#444;--line:#ccc;--sunk:#f4f4f4;--track:#dde6f1;--hit:#fdf0dc;
-  --accent:#257de0;--link:#1b64be}
+@media print{:root{--page:#fff;--card:#fff;--ink:#0C0420;--soft:#7B466A;--line:#D391B0;--sunk:#fff;--track:#D391B0;--hit:#D391B0;
+  --accent:#9F6496;--link:#5D3C64;--critical:#0C0420;--high:#5D3C64;--medium:#9F6496;--low:#BA6E8F;--info:#D391B0}
 body{font-size:10.5pt}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}.tools,.hint{display:none}
-  main,header,footer{max-width:none;padding:0}
+  main,footer{max-width:none;padding:0}.top header{max-width:none}
 .body{padding-left:0}.code div{min-width:0}.code span{white-space:pre-wrap;overflow-wrap:anywhere}
   .code,.path li,.tile,tr{break-inside:avoid}h2,h3,summary{break-after:avoid}}
 @page{size:A4;margin:16mm 14mm}
@@ -144,12 +148,13 @@ addEventListener('beforeprint',()=>{for(const c of cards)c.open=true})})();
 """
 
 
-def _hash(text: str) -> str:
+def digest(text: str) -> str:
+    """How a content policy names one style sheet or script."""
     return "sha256-" + base64.b64encode(hashlib.sha256(text.encode()).digest()).decode()
 
 
 def _icon(severity: str) -> str:
-    return f'<svg class="i {severity}" viewBox="0 0 16 16" aria-hidden="true">{_ICONS[severity]}</svg>'
+    return f'<svg class="i {severity}" viewBox="0 0 16 16" aria-hidden="true">{ICONS[severity]}</svg>'
 
 
 def rich(text: str, known: frozenset[str] = frozenset()) -> str:
@@ -187,7 +192,7 @@ def _path(report: Report, finding: Finding) -> str:
     return f'<ol class="path" aria-label="Path from input to effect">{"".join(rows)}</ol>'
 
 
-def _finding(report: Report, finding: Finding, names: dict[str, str], known: frozenset[str], expanded: bool) -> str:
+def _finding(report: Report, finding: Finding, names: dict[str, str], known: frozenset[str]) -> str:
     state = finding.status if finding.source == "agent" or finding.status != "open" else "static"
     facts = [escape(names.get(finding.lens, finding.lens)), markdown.status(finding).capitalize()]
     if match := re.fullmatch(r"CWE-(\d+)", finding.cwe):
@@ -209,7 +214,7 @@ def _finding(report: Report, finding: Finding, names: dict[str, str], known: fro
     if any(value for _, value in parts):
         body.append("<dl>" + "".join(f"<dt>{k}</dt><dd>{rich(v, known)}</dd>" for k, v in parts if v) + "</dl>")
     if finding.duplicates:
-        most = len(finding.duplicates) if expanded else 12
+        most = 12
         places = ", ".join(f"<code>{escape(clean(d))}</code>" for d in finding.duplicates[:most])
         more = len(finding.duplicates) - most
         body.append(f"<p>Also at {places}{f' and {more} more places' if more > 0 else ''}.</p>")
@@ -224,7 +229,7 @@ def _finding(report: Report, finding: Finding, names: dict[str, str], known: fro
         body.insert(0, f"<p>Severity {escape(why)}. The CVSS score alone would make it medium.</p>")
     return (
         f'<details class="finding" id="{escape(finding.id)}" data-severity="{finding.severity}" '
-        f'data-lens="{escape(finding.lens)}" data-state="{state}"{" open" if expanded else ""}>'
+        f'data-lens="{escape(finding.lens)}" data-state="{state}">'
         f'<summary>{_icon(finding.severity)}<span class="id">{escape(finding.id)}</span>'
         f'<span class="title">{rich(finding.title)}</span>'
         f'<span class="level"{title}>{finding.severity.capitalize()}{score}</span>'
@@ -248,8 +253,8 @@ def _tools(report: Report, names: dict[str, str]) -> str:
     )
 
 
-def _entries(report: Report, known: frozenset[str], every: bool) -> str:
-    most = len(report.entries) if every else markdown.MOST_ENTRIES
+def _entries(report: Report, known: frozenset[str]) -> str:
+    most = markdown.MOST_ENTRIES
     rows = "".join(
         f"<tr><td>{f'<code>{escape(clean(e.code))}</code>' if e.code else ''}<small>{escape(clean(e.place))}</small></td>"
         f"<td>{rich(e.said, known) or 'Not answered'}</td><td>{rich(', '.join(e.findings), known)}</td></tr>"
@@ -283,14 +288,12 @@ def _coverage(report: Report) -> str:
     return "".join(out)
 
 
-def render(report: Report, expanded: bool = False) -> str:
+def render(report: Report) -> str:
     known = skills.lenses()
     names = {i: lens.name for i, lens in known.items()}
     ids = frozenset(f.id for f in report.findings)
-    hues = [lens.hue for lens in skills.built_in().values() if re.fullmatch(r"#[0-9a-fA-F]{6}", lens.hue)]
     widths = sorted({round(c.share * 100) for c in report.lenses})
-    style = STYLE + "".join(f".band i:nth-child({n}){{background:{hue}}}" for n, hue in enumerate(hues, 1)) \
-        + "".join(f".w{w}{{width:{w}%}}" for w in widths)
+    style = STYLE + "".join(f".w{w}{{width:{w}%}}" for w in widths)
 
     tiles = "".join(
         f'<button type="button" class="tile" value="{s}" aria-pressed="false"{"" if report.counts[s] else " disabled"}>'
@@ -299,10 +302,11 @@ def render(report: Report, expanded: bool = False) -> str:
         f'<h1>{escape(clean(report.name))}</h1><p class="headline">{escape(report.headline)}</p>',
         f'<p class="about">{escape(clean(markdown.about(report)))}</p>',
     ]
+    lower = []
     if report.findings:
-        top.append(f'<div class="tiles" role="group" aria-label="Show only these severities">{tiles}</div>')
+        lower.append(f'<div class="tiles" role="group" aria-label="Show only these severities">{tiles}</div>')
     if not report.complete:
-        top.append('<p class="notice"><strong>This audit did not finish.</strong> Results are partial. The coverage section '
+        lower.append('<p class="notice"><strong>This audit did not finish.</strong> Results are partial. The coverage section '
                    "says what is missing.</p>")
     main = []
     if report.summary.get("overview"):
@@ -315,7 +319,7 @@ def render(report: Report, expanded: bool = False) -> str:
             f"<li>{rich(c, ids)}</li>" for c in report.summary["chains"]) + "</ul>")
     if report.findings:
         main.append(f"<section><h2>Findings</h2>{_tools(report, names)}"
-                    + "".join(_finding(report, f, names, ids, expanded) for f in report.findings)
+                    + "".join(_finding(report, f, names, ids) for f in report.findings)
                     + '<p class="empty" id="none" hidden>No finding matches these filters.</p>'
                     '<p class="hint">To fix one, tell a connected coding agent: '
                     f"<code>Fix {escape(report.findings[0].id)} from the last Spectra audit</code></p></section>")
@@ -325,7 +329,7 @@ def render(report: Report, expanded: bool = False) -> str:
     if report.summary.get("strengths"):
         main.append("<h2>What is sound</h2><ul>" + "".join(f"<li>{rich(s)}</li>" for s in report.summary["strengths"]) + "</ul>")
     if report.entries:
-        main.append(f"<h2>Entry points</h2>{_entries(report, ids, expanded)}")
+        main.append(f"<h2>Entry points</h2>{_entries(report, ids)}")
     main.append(f"<h2>Coverage</h2>{_coverage(report)}")
     for title, items, reason in (("Looked at and ruled out", report.refuted, "verdict"),
                                  ("Accepted earlier", report.suppressed, "suppressed")):
@@ -333,18 +337,15 @@ def render(report: Report, expanded: bool = False) -> str:
             main.append(f"<h2>{title}</h2><ul>" + "".join(
                 f"<li>{escape(f.id)} {rich(f.title)} <code>{escape(clean(f.location))}</code>: "
                 f"{rich(one_line(getattr(f, reason), 500))}</li>" for f in items) + "</ul>")
-    policy = (f"default-src 'none'; style-src '{_hash(style)}'; script-src '{_hash(SCRIPT)}'; img-src data:; "
+    policy = (f"default-src 'none'; style-src '{digest(style)}'; script-src '{digest(SCRIPT)}'; img-src data:; "
               "base-uri 'none'; form-action 'none'")
-    mark = ('<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" '
-            'stroke-linejoin="round"><path d="M12 3 22 20H2z"/>'
-            '<path d="M1 13.5 8.2 11M15.6 10.6l7.4 1.2M16.4 12.4l6.6 3.4"/></svg>')
     return (
         '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
         f'<meta http-equiv="Content-Security-Policy" content="{policy}">'
         '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
         f"<title>Spectra audit: {escape(clean(report.name))}</title><style>{style}</style></head>"
-        f'<body><div class="band" aria-hidden="true">{"<i></i>" * len(hues)}</div>'
-        f'<header><div class="mark">{mark}Spectra audit</div>{"".join(top)}</header>'
-        f'<main>{"".join(main)}</main>'
+        f'<body><div class="top"><header><div><div class="mark">Spectra audit</div>{"".join(top)}</div>'
+        f'{emblem(NIGHT)}</header></div>'
+        f'<main>{"".join(lower)}{"".join(main)}</main>'
         f"<footer>{escape(markdown.footer(report))}</footer><script>{SCRIPT}</script></body></html>\n"
     )

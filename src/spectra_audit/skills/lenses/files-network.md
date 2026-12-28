@@ -2,7 +2,6 @@
 id: files-network
 name: Files & network
 order: 4
-hue: "#d7dd4a"
 summary: Paths, uploads, archives, outgoing requests, redirects and XML
 kinds: [source, config]
 strong: '(?i)\b(?:open|sendFile|send_file|send_from_directory|createReadStream|readFile\w*|writeFile\w*|FileInputStream|os\.Open|os\.Create|file_get_contents|file_put_contents|move_uploaded_file|extractall|unzip\w*|ZipFile|tarfile|multer|upload\w*|multipart|urlopen|requests\.\w+|axios\w*|fetch|http\.Get|HttpClient|RestTemplate|WebClient|curl_\w+|redirect\w*|XMLParser|DocumentBuilder\w*|lxml|etree)\s*[.(]'

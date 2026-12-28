@@ -36,6 +36,8 @@ class Cancelled(click.exceptions.Exit):
 
 def _draw(look: Look, question: str, options: list[Option], at: int, chosen: set[int] | None) -> RenderableType:
     room = max(4, look.console.height - 6)
+    if look.stage is not None and (size := look.room(min(len(options), 5) + 7)):
+        room = max(5, look.console.height - 9 - size[1])
     first = min(max(0, at - room + 2), max(0, len(options) - room))
     rows = Table.grid(padding=(0, 2, 0, 0))
     for index, option in list(enumerate(options))[first:first + room]:
@@ -48,7 +50,8 @@ def _draw(look: Look, question: str, options: list[Option], at: int, chosen: set
         rows.add_row(*cells)
     keys = "up/down to move, " + ("space to tick, " if chosen is not None else "") + "enter to confirm, esc to leave"
     menu = Group(Text(question, style="bold"), Text(), rows, Text(), Text(keys, style="dim"))
-    return Padding(menu, (0 if look.blank else 1, 0, 0, 2))
+    shown = min(room, len(options))
+    return look.staged(Padding(menu, (0 if look.blank or look.stage is not None else 1, 0, 0, 2)), shown + 5)
 
 
 def _keys(look: Look, question: str, options: list[Option], at: int, chosen: set[int] | None) -> tuple[int, set[int]]:
@@ -101,6 +104,23 @@ def choose_many(look: Look, question: str, options: list[Option], ticked: set[in
         text = click.prompt("  Numbers, separated by commas", default=",".join(str(i + 1) for i in sorted(ticked)) or "none")
         picked = {int(part) - 1 for part in text.replace(" ", ",").split(",") if part.isdigit() and 0 < int(part) <= len(options)}
     return [option.value for index, option in enumerate(options) if index in picked]
+
+
+def agree(look: Look, body: RenderableType, lines: int, question: str) -> bool:
+    """A last yes or no below something of so many lines, with the start screen still on top."""
+    if not look.live:
+        look.put(body)
+        return confirm(look, question)
+
+    ask = Text.assemble((f"{look.g.point} ", "medium"), (question, "bold"), ("  enter to start, esc to leave", "dim"))
+    page = look.staged(Padding(Group(body, Text(), ask), (0, 0, 0, 2)), lines + 2)
+    with Live(page, console=look.console, transient=True, auto_refresh=False):
+        while True:
+            key = click.getchar().lower()
+            if key in _ENTER or key == "y":
+                return True
+            if key in _LEAVE or key == "n":
+                return False
 
 
 def confirm(look: Look, question: str, default: bool = True) -> bool:

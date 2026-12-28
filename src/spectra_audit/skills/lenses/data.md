@@ -2,7 +2,6 @@
 id: data
 name: Data & privacy
 order: 8
-hue: "#4aa8ff"
 summary: Stored data (integrity, transactions, migrations, personal data)
 kinds: [source, config]
 langs: [python, javascript, typescript, tsx, java, kotlin, scala, go, php, ruby, csharp, rust, sql, prisma, elixir, swift, dart, graphql]

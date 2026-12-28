@@ -21,12 +21,11 @@ def test_twelve_lenses_with_every_section():
     assert len(LENSES) == 12
     for lens in LENSES.values():
         assert list(lens.sections) == ["Mission", "Procedure", "Patterns", "Not findings", "Proof", "Severity", "CWE"]
-        assert lens.strong and lens.paths and re.fullmatch(r"#[0-9a-f]{6}", lens.hue)
+        assert lens.strong and lens.paths
         assert set(lens.stacks) <= {"python", "javascript", "java", "go", "php", "ruby", "csharp", "rust", "c", "swift",
                                     "dart", "zig", "solidity", "sql", "shell", "terraform", "dockerfile", "yaml", "json",
                                     "toml", "conf"}
     assert {e.lens for e in catalog()} <= set(LENSES)
-    assert len({lens.hue for lens in LENSES.values()}) == 12
 
 
 def test_severity_examples_match_the_calculator():

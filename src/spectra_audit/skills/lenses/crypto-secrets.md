@@ -2,7 +2,6 @@
 id: crypto-secrets
 name: Secrets & crypto
 order: 3
-hue: "#ffc24b"
 summary: Keys, passwords, encryption, randomness and TLS
 kinds: [source, config, infra]
 strong: '(?i)\b(?:hashlib|bcrypt|argon2|scrypt|pbkdf2|crypto\.\w+|cipher|encrypt\w*|decrypt\w*|hmac|\w*_?secret\w*|private_?key|api_?key|jwt|sign(?:ature|ing)|SecureRandom|MessageDigest|openssl_\w+|createHash|createCipher\w*|Fernet|nonce|salt)\b'

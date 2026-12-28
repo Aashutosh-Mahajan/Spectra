@@ -64,14 +64,18 @@ def audit(look: Look, path: Path, diff: str, history: bool, fresh: bool, allow_o
     from spectra_audit.audit import stages
     from spectra_audit.audit.run import Audit
     from spectra_audit.cli.board import Board
-    from spectra_audit.cli.pick import Cancelled, confirm
+    from spectra_audit.cli.pick import Cancelled, agree
 
     look = look.aside() if kind else look
     root = project_root(path)
     check_targets(targets)
     config = settings(look, root, **chosen)
     ask = look.live and sys.stdin.isatty() and not (yes or kind or dry_run)
-    look.head(root.name, *_commit(root))
+    if ask:
+        look.gap()
+        look.open(("project", " ".join([root.name, *(f"({c})" for c in _commit(root))])))
+    else:
+        look.head(root.name, *_commit(root))
     hunter = verifier = None
     if config.agent or not dry_run:
         hunter = _hunter(look, config, ask, allow_open_agent)
@@ -80,12 +84,18 @@ def audit(look: Look, path: Path, diff: str, history: bool, fresh: bool, allow_o
     if ask and not chosen["depth"]:
         config.depth = _pick_depth(look, scanned, config)
     units, left_out = scanned.outlook(config)
-    _show_plan(look, scanned, config, None if ask else hunter, units, left_out)
+    plan = _plan(look, scanned, config, None if ask else hunter, units, left_out)
+    if ask:
+        if not agree(look, look.facts(plan), len(plan) + 1, "Start the audit?"):
+            raise Cancelled
+        look.close()
+        look.put(look.title(root.name, hunter.label))
+        look.gap()
+    look.put(look.facts(plan))
+    look.gap()
     if dry_run:
         _show_units(look, units)
         return 0
-    if ask and not confirm(look, "Start?"):
-        raise Cancelled
     ready = stages.prepare(root, config, diff, scanned=scanned)
     models = {**state().get("models", {}), hunter.agent.id: hunter.model}
     state({"agent": hunter.agent.id, "depth": config.depth, "models": models})
@@ -133,10 +143,10 @@ def _hunter(look: Look, config: Config, ask: bool, allow_open: bool) -> Worker:
         raise Problem(f"{agent.name} has no effort level {config.effort!r}."
                       + (f" It has {', '.join(agent.efforts)}." if agent.efforts else ""))
     if ask:
-        look.put(look.facts([("Agent", agent.name)]))
+        look.answer("agent", agent.name)
         _offer_connection(look, agent)
         model = model or _pick_model(look, agent, before.get("models", {}).get(agent.id))
-        look.put(look.facts([("Model", model or f"the default of {agent.name}")]))
+        look.answer("model", model or f"the default of {agent.name}")
     return Worker(agent, model, config.effort)
 
 
@@ -210,7 +220,8 @@ def _pick_depth(look: Look, scanned: Scanned, config: Config) -> str:
     return choose(look, "How deep?", options, DEPTHS.index(last if last in DEPTHS else config.depth))
 
 
-def _show_plan(look: Look, scanned: Scanned, config: Config, hunter: Worker | None, units: list, left_out: list) -> None:
+def _plan(look: Look, scanned: Scanned, config: Config, hunter: Worker | None, units: list, left_out: list,
+          ) -> list[tuple[str, Any]]:
     """What is about to happen, in numbers that are known."""
     from spectra_audit.audit import judge, recon
     from spectra_audit.audit.plan import DEPTH
@@ -232,8 +243,7 @@ def _show_plan(look: Look, scanned: Scanned, config: Config, hunter: Worker | No
         rows.append(("Cost", Text("counts against the plan or API budget of the agent", style="dim")))
     else:
         rows.append(("Plan", "nothing here needs an agent"))
-    look.put(look.facts(rows))
-    look.gap()
+    return rows
 
 
 def _show_units(look: Look, units: list) -> None:
@@ -265,7 +275,10 @@ def scan(look: Look, path: Path, diff: str, history: bool, targets: tuple[Path, 
     root = project_root(path)
     check_targets(targets)
     config = settings(look, root, **chosen)
-    ready = stages.prepare(root, config, diff, agents=False, scanned=scan_project(look, root, config, diff, history))
+    look.open(("project", root.name), ("mode", "static scan, no agent"))
+    scanned = scan_project(look, root, config, diff, history)
+    look.close()
+    ready = stages.prepare(root, config, diff, agents=False, scanned=scanned)
     _, code = finish(look, root, ready.store, None, targets, kind, bool(chosen["fail_on"]))
     ready.store.close()
     return code

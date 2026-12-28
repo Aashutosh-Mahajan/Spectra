@@ -2,7 +2,6 @@
 id: logic
 name: Business logic
 order: 6
-hue: "#3fd6a0"
 summary: Rules the program should enforce but does not (money, limits, state, races)
 kinds: [source]
 strong: '(?i)\b(?:price|amount|total|balance|credit|debit|refund|charge|payment|invoice|checkout|cart|coupon|discount|quantity|stock|inventory|transfer|withdraw|subscription|quota|limit|status|state|approve\w*|webhook|idempoten\w*|stripe|paypal|razorpay)\b'

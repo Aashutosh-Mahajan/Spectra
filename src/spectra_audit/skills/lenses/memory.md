@@ -2,7 +2,6 @@
 id: memory
 name: Memory safety
 order: 12
-hue: "#ff6bd0"
 summary: Native code (bounds, lifetimes, integers, unsafe blocks)
 kinds: [source]
 langs: [c, cpp, objc, rust, zig, go, csharp, swift, nim]

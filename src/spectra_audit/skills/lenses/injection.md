@@ -2,7 +2,6 @@
 id: injection
 name: Injection
 order: 1
-hue: "#ff5c6c"
 summary: Outside input that an interpreter runs as code (SQL, shell, templates, eval, deserializers)
 kinds: [source, config]
 strong: '\.(?:execute|executemany|raw|query|queryRaw\w*|executeRaw\w*|extra|literal|createQuery|createNativeQuery|FromSqlRaw|ExecuteSqlRaw|find_by_sql|whereRaw|orderByRaw|selectRaw|aggregate)\(|\b(?:subprocess|child_process|os\.system|os\.popen|exec\.Command|ProcessBuilder|Runtime\.getRuntime|Process\.Start|shell_exec|proc_open|popen|backtick)\b|\b(?:eval|exec|pickle|marshal|unserialize|ObjectInputStream|readObject|yaml\.load|Marshal\.load|render_template_string|parseExpression|new Function|vm\.run\w*)\b'

@@ -2,7 +2,6 @@
 id: ai
 name: AI & agents
 order: 11
-hue: "#c86bff"
 summary: Language-model features (prompt injection, tools, retrieval, output handling)
 kinds: [source, config]
 strong: '(?i)\b(?:openai|anthropic|claude|gemini|langchain\w*|langgraph|llama_?index|litellm|ollama|transformers|chat\.completions|messages\.create|generateText|streamText|tool_calls?|function_call\w*|system_prompt|vectorstore|embeddings?|similarity_search|mcp|McpServer|FastMCP|bedrock|vertexai|huggingface\w*)\b'

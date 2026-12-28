@@ -2,7 +2,6 @@
 id: client
 name: Client side
 order: 5
-hue: "#7ddc6f"
 summary: Browser, desktop and mobile front ends (XSS, messaging, CORS, storage)
 kinds: [source, config]
 langs: [javascript, typescript, tsx, vue, svelte, astro, html, ejs, handlebars, jinja, twig, erb, razor, jsp, php, swift, kotlin, java, dart, python, ruby, csharp, go]

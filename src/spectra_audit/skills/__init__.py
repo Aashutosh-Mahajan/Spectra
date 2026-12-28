@@ -40,7 +40,6 @@ class Lens:
     id: str
     name: str
     order: int
-    hue: str
     summary: str
     kinds: frozenset[str]
     sections: dict[str, str]                 # heading -> text
@@ -126,7 +125,7 @@ def parse(text: str, origin: str) -> Lens:
     except re.error as exc:
         raise SkillError(f"{origin}: a signal pattern is not a valid regular expression ({exc}).") from None
     return Lens(
-        id=head["id"], name=head["name"], order=int(head.get("order", 100)), hue=str(head.get("hue", "#9aa4b2")),
+        id=head["id"], name=head["name"], order=int(head.get("order", 100)),
         summary=head["summary"], kinds=frozenset(head.get("kinds", ["source"])), sections=sections, stacks=stacks,
         langs=frozenset(head.get("langs", ())), always=frozenset(head.get("always", ())), need=str(head.get("need", "")),
         origin=origin, **patterns,

@@ -1,13 +1,15 @@
-"""The report as PDF, printed from the HTML by a browser that is already installed."""
+"""The report as PDF: the document of :mod:`spectra_audit.report.document`, printed by a browser that is already installed."""
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -64,22 +66,52 @@ def beside(report: Report, folder: Path) -> tuple[Path | None, str]:
 
 def write(report: Report, target: Path, seconds: int = 90) -> Path:
     """Print the report to ``target``."""
-    from spectra_audit.report import html
+    from spectra_audit.report import document
 
     program = need()
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="spectra-pdf-", ignore_cleanup_errors=True) as folder:
-        page = Path(folder, "report.html")
-        page.write_text(html.render(report, expanded=True), "utf-8")
-        printed = Path(folder, "report.pdf")
-        command = [program, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
-                   "--disable-extensions", "--disable-background-networking", f"--user-data-dir={Path(folder, 'profile')}",
-                   "--no-pdf-header-footer", f"--print-to-pdf={printed}", page.as_uri()]
-        try:
-            subprocess.run(command, capture_output=True, timeout=seconds, check=False, stdin=subprocess.DEVNULL)
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            raise PdfError(f"{Path(program).name} could not print the report ({type(exc).__name__}).") from None
-        if not printed.is_file() or printed.stat().st_size < 1000:
-            raise PdfError(f"{Path(program).name} did not produce a PDF. Open the HTML report and print it instead.")
+        until = time.monotonic() + seconds
+        printed = _print(program, Path(folder), document.render(report), seconds)
+        # Page numbers are known only after printing, so the contents get them in a second round.
+        if (pages := starts(printed.read_bytes())) and (left := until - time.monotonic()) > 1:
+            with contextlib.suppress(PdfError):
+                printed = _print(program, Path(folder), document.render(report, pages), left)
         shutil.copyfile(printed, target)
     return target
+
+
+def _print(program: str, folder: Path, text: str, seconds: float) -> Path:
+    """Let the browser print one page of HTML, without a window."""
+    page, printed = folder / "report.html", Path(tempfile.mkdtemp(dir=folder), "report.pdf")
+    page.write_text(text, "utf-8")
+    command = [program, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
+               "--disable-extensions", "--disable-background-networking", f"--user-data-dir={folder / 'profile'}",
+               "--no-pdf-header-footer", "--generate-pdf-document-outline", f"--print-to-pdf={printed}", page.as_uri()]
+    try:
+        subprocess.run(command, capture_output=True, timeout=seconds, check=False, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise PdfError(f"{Path(program).name} could not print the report ({type(exc).__name__}).") from None
+    if not printed.is_file() or printed.stat().st_size < 1000:
+        raise PdfError(f"{Path(program).name} did not produce a PDF. Open the HTML report and print it instead.")
+    return printed
+
+
+def starts(data: bytes) -> dict[str, int]:
+    """The page each named place of a PDF is on, as far as it can be read. Empty when this browser writes it differently."""
+    order: list[bytes] = []
+    tree = rb"(?<!\d)(\d+) 0 obj\s*<<(?=[^>]{0,80}/Type\s*/Pages)(.*?)>>\s*endobj"
+    trees = {m[1]: m[2] for m in re.finditer(tree, data, re.DOTALL)}
+
+    def walk(number: bytes, depth: int) -> None:
+        if number not in trees or depth > 20:
+            order.append(number)
+            return
+        kids = re.search(rb"/Kids\s*\[(.*?)\]", trees[number], re.DOTALL)
+        for kid in re.findall(rb"(\d+) 0 R", kids[1]) if kids else []:
+            walk(kid, depth + 1)
+
+    for root in [n for n, body in trees.items() if b"/Parent" not in body][:1]:
+        walk(root, 0)
+    at = {number: index for index, number in enumerate(order, 1)}
+    return {m[1].decode(): at[m[2]] for m in re.finditer(rb"/([\w-]+)\s*\[\s*(\d+) 0 R\s*/XYZ", data) if m[2] in at}

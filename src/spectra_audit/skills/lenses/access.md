@@ -2,7 +2,6 @@
 id: access
 name: Access control
 order: 2
-hue: "#ff8a4c"
 summary: Who may do what (login, sessions, permissions, ownership, tenant isolation)
 kinds: [source, config]
 strong: '(?i)\b(?:login|logout|signin|signup|authenticate|authoriz\w*|permission\w*|is_?admin|is_?staff|current_?user|req\.user|role|tenant\w*|jwt|session|csrf|oauth\w*|password|reset_?token|api_?key)\b'

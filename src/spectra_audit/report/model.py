@@ -24,7 +24,6 @@ class LensCoverage:
 
     id: str
     name: str
-    hue: str
     planned: int = 0
     read: int = 0
     findings: int = 0
@@ -119,8 +118,7 @@ def lens_coverage(units: list[Unit], files: dict[str, FileInfo], by_unit: dict[s
             planned += last - target.start + 1
             read += overlap(by_unit.get(unit.id, {}).get(target.path, []), target.start, last)
         for lens in unit.lenses:
-            entry = found.setdefault(lens, LensCoverage(
-                lens, known[lens].name if lens in known else lens, known[lens].hue if lens in known else "#9aa4b2"))
+            entry = found.setdefault(lens, LensCoverage(lens, known[lens].name if lens in known else lens))
             entry.planned += planned
             entry.read += read
     order = list(known)

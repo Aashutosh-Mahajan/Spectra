@@ -10,11 +10,12 @@ from html.parser import HTMLParser
 
 import pytest
 
+from spectra_audit import brand
 from spectra_audit import report as reports
 from spectra_audit.audit import stages
 from spectra_audit.core.config import Config
 from spectra_audit.core.models import Finding, Step
-from spectra_audit.report import html, load, markdown, pdf, render
+from spectra_audit.report import document, html, load, markdown, pdf, render
 
 EVIL = ('</script><script>alert(1)</script><img src=x onerror=alert(2)> ![p](http://evil.example/p.png) '
         '[click](javascript:alert(3)) \x1b[31mred\x1b[0m \u202egnp.exe | `tick` "quote" \'single\' @everyone https://evil.example')
@@ -274,7 +275,7 @@ def test_no_browser_is_no_reason_to_fail(run, tmp_path):
 def test_the_printed_report_leaves_nothing_out(run):
     report = load(run.store, run.run_id)
     report.findings[0].duplicates = [f"app/x{n}.py:1" for n in range(30)]
-    assert "app/x29.py:1" in html.render(report, expanded=True) and "app/x29.py:1" not in html.render(report)
+    assert "app/x29.py:1" in document.render(report) and "app/x29.py:1" not in html.render(report)
 
 
 def test_pdf_without_a_browser_says_what_to_do(run, tmp_path, monkeypatch):
@@ -301,3 +302,34 @@ def test_a_raised_severity_is_explained_everywhere(run):
     changed = next(f for f in report.findings if f.id == first.id)
     changed.severity = "medium"  # as a project may set it for itself
     assert raised(changed) == ""
+
+
+# -- document -------------------------------------------------------------
+
+def test_the_document_is_complete_and_inert(run):
+    report = load(run.store, run.run_id)
+    report.name = 'x"}</style><script>alert(1)</script>'
+    text = document.render(report, {"summary": 3, report.findings[0].id: 7})
+    assert "<script" not in text and "script-src" not in text and "default-src 'none'" in text
+    assert text.count('<article class="finding') == len(report.findings)
+    for finding in report.findings:
+        assert f'id="{finding.id}"' in text and f'href="#{finding.id}"' in text
+    assert '>Summary<span class="to">3</span>' in text and '<td class=num>7</td>' in text
+    css = text[text.index("<style>"):text.index("</style>")]
+    assert 'content:"x style script alert 1 script"' in css
+
+
+def test_reports_use_only_the_six_colours_and_white(run):
+    report = load(run.store, run.run_id)
+    allowed = {hue.lower() for hue in brand.PALETTE} | {"#fff"}
+    for text in (document.render(report), html.render(report)):
+        style = text[text.index("<style>"):text.index("</style>")]
+        drawing = " ".join(re.findall(r'(?:stroke|fill)="(#\w+)"', text))
+        assert {hue.lower() for hue in re.findall(r"#[0-9a-fA-F]{3,8}\b", style + drawing)} <= allowed
+
+
+def test_pages_are_read_from_a_pdf():
+    data = (b"5 0 obj\n<</Type /Pages\n/Count 3\n/Kids [2 0 R 6 0 R]>>\nendobj\n6 0 obj\n<</Type /Pages\n/Parent 5 0 R\n"
+            b"/Kids [3 0 R 4 0 R]>>\nendobj\n<</summary [3 0 R /XYZ 0 700 0]\n/F1 [4 0 R /XYZ 0 10 0]>>")
+    assert pdf.starts(data) == {"summary": 2, "F1": 3}
+    assert pdf.starts(b"%PDF-1.4 something else") == {}

@@ -2,7 +2,6 @@
 id: infra
 name: Infrastructure
 order: 9
-hue: "#6f86ff"
 summary: Containers, Kubernetes, cloud resources, web servers and runtime settings
 kinds: [infra, config]
 always: [infra]

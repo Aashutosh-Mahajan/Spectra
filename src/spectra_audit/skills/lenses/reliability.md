@@ -2,7 +2,6 @@
 id: reliability
 name: Reliability
 order: 7
-hue: "#35c9d6"
 summary: Bugs that break production (errors, leaks, concurrency, timeouts, edge cases)
 kinds: [source]
 strong: '(?i)\b(?:async|await|Promise|thread\w*|goroutine|go\s+func|chan|mutex|lock|retry|timeout|pool|queue|worker|subprocess|socket|stream|setInterval|setTimeout|asyncio|concurrent|cache)\b'

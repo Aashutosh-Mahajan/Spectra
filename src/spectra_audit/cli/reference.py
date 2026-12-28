@@ -84,7 +84,7 @@ def skills(look: Look, lens: str | None, langs: tuple[str, ...]) -> None:
     table.add_column(ratio=1)
     for item in known.values():
         text = item.summary + ("" if item.origin == "built-in" else " (yours)")
-        table.add_row(Text(look.g.full * 2, style=item.hue), item.id, Text(text, style="dim"))
+        table.add_row(Text(look.g.point, style="dim"), item.id, Text(text, style="dim"))
     look.put(table)
     look.gap()
 

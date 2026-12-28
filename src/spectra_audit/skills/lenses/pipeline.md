@@ -2,7 +2,6 @@
 id: pipeline
 name: Pipeline & supply chain
 order: 10
-hue: "#9a78ff"
 summary: CI/CD workflows, build scripts, releases and dependencies
 kinds: [ci, manifest, infra, source, config]
 langs: [yaml, json, toml, shell, powershell, make, dockerfile, groovy, text, xml, gomod, ruby, python, javascript]

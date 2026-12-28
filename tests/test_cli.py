@@ -1,19 +1,24 @@
 """The command line from the outside: what is printed, what is written, how it ends."""
 
+import io
 import json
 import os
+import re
 import sys
 import tomllib
 from pathlib import Path
 
 import pytest
 from conftest import write_tree
+from rich.console import Console
 
+from spectra_audit import brand
 from spectra_audit.agents.catalog import BUILT_IN
+from spectra_audit.brand import PALETTE
 from spectra_audit.cli import audit as audit_commands
-from spectra_audit.cli import doctor, pick
+from spectra_audit.cli import doctor, logo, pick
 from spectra_audit.cli.app import cli, main
-from spectra_audit.cli.look import HUES, Look
+from spectra_audit.cli.look import _DARK, _LIGHT, Glyphs, Look
 from spectra_audit.cli.templates import GITLAB, PRE_COMMIT
 from spectra_audit.core import config, paths
 from spectra_audit.engine import scan
@@ -111,7 +116,7 @@ def test_a_fault_in_spectra_is_reported_as_one(run, shop, monkeypatch):
 
 def test_a_scan_prints_and_writes_its_leads(run, shop):
     out, _ = run("scan", shop, "--offline")
-    assert "1 critical 2 high" in out and "No agent has reviewed them" in out and "app/db.py:15" in out
+    assert "1 critical" in out and "2 high" in out and "No agent has reviewed them" in out and "app/db.py:15" in out
     (folder,) = (shop / ".spectra/reports").iterdir()
     assert {p.name for p in folder.iterdir()} == {"report.md", "report.html", "report.json", "report.sarif"}
 
@@ -342,18 +347,56 @@ def test_doctor_asks_the_real_server(run, tmp_path, monkeypatch):
 
 # -- look -----------------------------------------------------------------
 
-def test_hues_are_those_of_the_lenses():
-    assert tuple(lens.hue for lens in lenses().values()) == HUES
+def test_only_the_six_colours_are_used():
+    for theme in (_DARK, _LIGHT):
+        used = set(re.findall(r"#\w+", " ".join(theme.values())))
+        assert used <= set(PALETTE)
+    drawn = " ".join(str(span.style) for row in logo.knot() for span in row.spans)
+    assert set(re.findall(r"#\w+", drawn)) <= set(PALETTE[1:])
+
+
+def _screen(height: int, width: int = 120) -> Look:
+    console = Console(file=io.StringIO(), force_terminal=True, width=width, height=height, legacy_windows=False,
+                      color_system="truecolor")
+    look = Look(console)
+    look.g = Glyphs()
+    look.live = True
+    return look
+
+
+@pytest.mark.parametrize("light", [False, True])
+@pytest.mark.parametrize("size", [logo.BIG, logo.SMALL])
+def test_the_knot_has_its_size(size, light):
+    rows = logo.knot(size, light)
+    assert len(rows) == size[1] and all(len(r.plain) == size[0] for r in rows)
+
+
+@pytest.mark.parametrize("height", [10, 16, 24, 30, 50])
+@pytest.mark.parametrize("width", [50, 80, 120])
+def test_the_start_screen_fits(height, width):
+    look = _screen(height, width)
+    look.open(("project", "shop"), ("agent", "Claude Code"))
+    look.console.print(pick._draw(look, "Which?", [pick.Option(n, f"model {n}") for n in range(30)], 17, None))
+    text = look.console.file.getvalue()
+    assert text.count("\n") <= max(height, 11) and "model 17" in text
+
+
+def test_terminal_and_reports_show_the_same_knot():
+    """The middle of each strand that passes over another is the brightest, as in the reports."""
+    pattern, size = logo._pattern(), logo._FINE
+    for over, first, last in brand.arcs():
+        if over:
+            x, y = (int((v + brand.REACH) * size / 2 / brand.REACH) for v in brand.point((first + last) / 2))
+            assert pattern[y * size + x] == max(brand.THREADS)
 
 
 def test_bars_never_overstate():
     look = Look()
-    drawn = {share: look.bar(share, 10, "red").plain for share in (0, 0.001, 0.5, 0.999, 1)}
+    drawn = {share: look.bar(share, 10).plain for share in (0, 0.001, 0.5, 0.999, 1)}
     assert all(len(text) == 10 for text in drawn.values())
     assert drawn[0] == look.g.rest * 10 and drawn[1] == look.g.full * 10
     assert drawn[0.001] != drawn[0] and drawn[0.999] != drawn[1]
-    first = look.bar(0, 10, "red")
-    assert not first.style and all("red" not in str(span.style) for span in first.spans if span.end > span.start)
+    assert {str(span.style) for span in look.bar(0, 10).spans if span.end > span.start} == {"line"}
 
 
 def test_untrusted_text_cannot_reach_the_terminal(capsys):

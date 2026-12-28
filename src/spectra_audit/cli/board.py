@@ -14,7 +14,8 @@ from rich.text import Text
 
 from spectra_audit.audit import judge
 from spectra_audit.audit.run import Audit, Halt
-from spectra_audit.cli.look import BAD, HUES, Look, minutes, safe
+from spectra_audit.cli import logo
+from spectra_audit.cli.look import BAD, Look, minutes, safe
 from spectra_audit.core.models import Unit, order
 from spectra_audit.report.model import lens_coverage
 
@@ -38,11 +39,12 @@ def scanning(look: Look):
 
     def draw() -> RenderableType:
         name, done, total = state
-        row = Text(look.g.spin[int((time.monotonic() - began) * 10) % len(look.g.spin)] + "  ")
+        row = Text(look.g.spin[int((time.monotonic() - began) * 10) % len(look.g.spin)] + "  ", style="medium")
+        row = Text().append_text(row)
         row.append(_STEPS.get(name, name))
         if total > 1:
-            row.append(f"  {done:,} of {total:,}", style="dim")
-        return Padding(row, (0, 0, 0, 2))
+            row.append("  ").append_text(look.bar(done / total, 24)).append(f"  {done:,} of {total:,}", style="dim")
+        return look.staged(Padding(row, (0, 0, 0, 2)), 2)
 
     with Live(get_renderable=draw, console=look.console, transient=True, refresh_per_second=10):
         def tell(name: str, done: int, total: int) -> None:
@@ -124,13 +126,13 @@ class Board:
         # Fixed rows: margins, title, stages, sessions, totals, key hint.
         fixed = 11 + max(len(running), 1)
         lenses = self._lenses(coverage, found, height - fixed - 3)
-        spare = height - fixed - lenses.row_count - 1
-        hues = {c.hue for c in coverage}
-        parts: list[RenderableType] = [
-            Text(), look.title(self.name, self.about, right=minutes(time.monotonic() - self.began),
-                               lit=[i for i, hue in enumerate(HUES) if hue in hues]),
-            Text(), lenses, Text(), self._stages(units), Text(), self._sessions(running),
-        ]
+        extra = logo.SMALL[1] - 1
+        knot = bool(look.room()) and height - fixed - max(lenses.row_count, 1) >= extra
+        spare = height - fixed - lenses.row_count - 1 - (extra if knot else 0)
+        spent = minutes(time.monotonic() - self.began)
+        top = logo.hero([("project", safe(self.name)), ("agent", safe(self.about)), ("time", spent)], logo.SMALL, look.light) \
+            if knot else look.title(self.name, self.about, right=spent)
+        parts: list[RenderableType] = [Text(), top, Text(), lenses, Text(), self._stages(units), Text(), self._sessions(running)]
         if found and spare > 0:
             parts += [Text(), self._findings(found[:min(spare, 8)])]
         total = sum(c.planned for c in coverage)
@@ -140,8 +142,8 @@ class Board:
             foot.append(f"   {read / total:.0%} of the plan read", style="dim")
         parts += [Text(), foot, Text("Stopping. What is done stays done." if self.audit.stop.is_set() else
                                      "Ctrl+C stops and writes the report so far.", style="dim")]
-        return Padding(Group(*parts), (0, 0, 0, 2), expand=False) if look.width < 40 else \
-            Padding(_Narrow(Group(*parts), look.width), (0, 0, 0, 2))
+        body = Group(*parts) if look.width < 40 else _Narrow(Group(*parts), look.width)
+        return look.page(Padding(body, (0, 0, 0, 2), expand=look.width >= 40))
 
     def _lenses(self, coverage: list, found: list, room: int) -> Table:
         """One line per lens; two lenses share a line when the window is low."""
@@ -152,7 +154,7 @@ class Board:
         cells = []
         for item in coverage:
             count = sum(f.lens == item.id for f in found)
-            cells.append([Text(item.name), look.bar(item.share, min(width, 48), item.hue),
+            cells.append([Text(item.name), look.bar(item.share, min(width, 48)),
                           Text(f"{item.share:4.0%}", style="" if item.read else "dim"),
                           Text(f"{count} found" if count else "")])
         rows = (len(cells) + across - 1) // across

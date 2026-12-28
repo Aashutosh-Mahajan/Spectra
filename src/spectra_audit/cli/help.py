@@ -90,7 +90,8 @@ class Group(click.Group):
 
     def get_help(self, ctx: click.Context) -> str:
         def draw(look: Look) -> None:
-            look.head(__version__)
+            if not look.banner(("version", __version__), ("start", "spectra")):
+                look.head(__version__)
             look.put("Audits a codebase for security and reliability defects, with the coding agent you already use.")
             look.gap()
             _columns(look, [("spectra", "choose an agent and a model, then audit this folder"),
