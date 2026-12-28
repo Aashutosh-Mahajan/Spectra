@@ -1,0 +1,41 @@
+{
+  "about": "Findings accepted as known. Spectra reports them as suppressed. Update with `spectra baseline`.",
+  "findings": [
+    {
+      "fingerprint": "bea7e3da8ed43311c9ab",
+      "file": "bench/keys/grove.key",
+      "rule": "secret-file-in-git",
+      "cwe": "CWE-538",
+      "symbol": "",
+      "severity": "high",
+      "title": "grove.key is committed to git"
+    },
+    {
+      "fingerprint": "2cc8f1cf6db6680f023b",
+      "file": "bench/keys/harbor.key",
+      "rule": "secret-file-in-git",
+      "cwe": "CWE-538",
+      "symbol": "",
+      "severity": "high",
+      "title": "harbor.key is committed to git"
+    },
+    {
+      "fingerprint": "9349503d213d5599e394",
+      "file": "bench/keys/quay.key",
+      "rule": "secret-file-in-git",
+      "cwe": "CWE-538",
+      "symbol": "",
+      "severity": "high",
+      "title": "quay.key is committed to git"
+    },
+    {
+      "fingerprint": "f538848a57a0202f8ad3",
+      "file": "bench/keys/relay.key",
+      "rule": "secret-file-in-git",
+      "cwe": "CWE-538",
+      "symbol": "",
+      "severity": "high",
+      "title": "relay.key is committed to git"
+    }
+  ]
+}
