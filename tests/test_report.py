@@ -254,10 +254,27 @@ def test_coverage_counts_what_was_served(run, shop):
 
 
 @pytest.mark.skipif(not pdf.browser(), reason="needs Chrome, Edge or Chromium")
-def test_pdf(run, tmp_path):
-    target = pdf.write(load(run.store, run.run_id), tmp_path / "out" / "report.pdf")
+def test_pdf(run, tmp_path, monkeypatch):
+    monkeypatch.delenv("SPECTRA_BROWSER")
+    report = load(run.store, run.run_id)
+    target, problem = pdf.beside(report, tmp_path / "out")
+    assert not problem and target.name.startswith("shop-audit-20") and target.suffix == ".pdf"
     data = target.read_bytes()
     assert data.startswith(b"%PDF-") and len(data) > 20_000
+
+
+def test_no_browser_is_no_reason_to_fail(run, tmp_path):
+    report = load(run.store, run.run_id)
+    target, problem = pdf.beside(report, tmp_path)
+    assert target is None and "needs Chrome" in problem
+    report.name = "../a b/<c>"
+    assert re.fullmatch(r"a-b-c-audit-[\d-]{10}\.pdf", pdf.file_name(report))
+
+
+def test_the_printed_report_leaves_nothing_out(run):
+    report = load(run.store, run.run_id)
+    report.findings[0].duplicates = [f"app/x{n}.py:1" for n in range(30)]
+    assert "app/x29.py:1" in html.render(report, expanded=True) and "app/x29.py:1" not in html.render(report)
 
 
 def test_pdf_without_a_browser_says_what_to_do(run, tmp_path, monkeypatch):

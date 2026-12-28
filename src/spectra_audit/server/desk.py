@@ -1107,9 +1107,12 @@ class Desk:
         return f"{current.id} is complete, {plural(len(rest), 'unit')} left in this stage. Call spectra_next."
 
     def _closing(self) -> str:
-        from spectra_audit.report import write
+        from spectra_audit.report import load, pdf, write
 
         files = write(self.root, self.store)
+        shared, _ = pdf.beside(load(self.store, self.store.path.parent.name), files["html"].parent)
+        if shared:
+            files = {"pdf": shared, **files}
         found = [f for f in stages.final_findings(self.store) if f.counts]
         totals = ", ".join(f"{n} {name}" for name, n in judge.counts(found).items() if n) or "no findings"
         rows = [f"- {f.id} [{f.severity}, {f.status}] {f.title} ({f.location})" for f in found[:15]]
@@ -1117,8 +1120,8 @@ class Desk:
             f"The audit is complete: {totals}.", *rows,
             *([f"and {len(found) - 15} more in the report"] if len(found) > 15 else []),
             "Reports: " + ", ".join(str(p) for p in files.values()),
-            "Tell the user the most important findings in your own words, name the report files, and offer to fix the "
-            "confirmed ones, starting with the most severe.",
+            "Tell the user the most important findings in your own words and name the report files, the PDF first, since it "
+            "can be sent to a team. Offer to fix the confirmed ones, starting with the most severe.",
         ])
 
     def status(self) -> str:

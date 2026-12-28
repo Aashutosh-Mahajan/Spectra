@@ -209,8 +209,9 @@ def _finding(report: Report, finding: Finding, names: dict[str, str], known: fro
     if any(value for _, value in parts):
         body.append("<dl>" + "".join(f"<dt>{k}</dt><dd>{rich(v, known)}</dd>" for k, v in parts if v) + "</dl>")
     if finding.duplicates:
-        places = ", ".join(f"<code>{escape(clean(d))}</code>" for d in finding.duplicates[:12])
-        more = len(finding.duplicates) - 12
+        most = len(finding.duplicates) if expanded else 12
+        places = ", ".join(f"<code>{escape(clean(d))}</code>" for d in finding.duplicates[:most])
+        more = len(finding.duplicates) - most
         body.append(f"<p>Also at {places}{f' and {more} more places' if more > 0 else ''}.</p>")
     links = [r for r in finding.references if re.fullmatch(r"https://osv\.dev/[\w/.-]+", r)]
     if links:
@@ -247,12 +248,13 @@ def _tools(report: Report, names: dict[str, str]) -> str:
     )
 
 
-def _entries(report: Report, known: frozenset[str]) -> str:
+def _entries(report: Report, known: frozenset[str], every: bool) -> str:
+    most = len(report.entries) if every else markdown.MOST_ENTRIES
     rows = "".join(
         f"<tr><td>{f'<code>{escape(clean(e.code))}</code>' if e.code else ''}<small>{escape(clean(e.place))}</small></td>"
         f"<td>{rich(e.said, known) or 'Not answered'}</td><td>{rich(', '.join(e.findings), known)}</td></tr>"
-        for e in report.entries[:markdown.MOST_ENTRIES])
-    more = len(report.entries) - markdown.MOST_ENTRIES
+        for e in report.entries[:most])
+    more = len(report.entries) - most
     return ("<p>Where input from outside comes in, and what the reviewing agent says about each.</p>"
             '<div class="scroll"><table class="entries"><thead><tr><th>Entry point</th><th>Who can call it and what protects it'
             f"</th><th>Findings</th></tr></thead><tbody>{rows}</tbody></table></div>"
@@ -323,7 +325,7 @@ def render(report: Report, expanded: bool = False) -> str:
     if report.summary.get("strengths"):
         main.append("<h2>What is sound</h2><ul>" + "".join(f"<li>{rich(s)}</li>" for s in report.summary["strengths"]) + "</ul>")
     if report.entries:
-        main.append(f"<h2>Entry points</h2>{_entries(report, ids)}")
+        main.append(f"<h2>Entry points</h2>{_entries(report, ids, expanded)}")
     main.append(f"<h2>Coverage</h2>{_coverage(report)}")
     for title, items, reason in (("Looked at and ruled out", report.refuted, "verdict"),
                                  ("Accepted earlier", report.suppressed, "suppressed")):

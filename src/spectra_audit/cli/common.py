@@ -229,11 +229,17 @@ def finish(look: Look, root: Path, store: Store, halt: Halt | None, targets: tup
     """Write the reports, show the result and work out the exit code."""
     from spectra_audit import report as reports
     from spectra_audit.cli import show
+    from spectra_audit.report import pdf
 
     files = reports.write(root, store)
     report = reports.load(store, store.path.parent.name)
     export(report, targets, kind)
-    show.result(look, report, [files["html"], files["md"], *targets], halt, gate)
+    shared, problem = (None, "")
+    if not os.environ.get("CI"):
+        shared, problem = pdf.beside(report, files["html"].parent)
+    show.result(look, report, [*([shared] if shared else []), files["html"], files["md"], *targets], halt, gate)
+    if problem:
+        look.tell(False, "No PDF", problem)
     if halt and halt.reason == "stopped":
         return report, STOPPED
     if gate and not report.gate.passed:

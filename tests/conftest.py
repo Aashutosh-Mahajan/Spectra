@@ -164,6 +164,7 @@ def write_tree(root: Path, files: dict[str, str]) -> Path:
 def own_home(tmp_path_factory, monkeypatch):
     """No test reads or writes the developer's own Spectra settings."""
     monkeypatch.setenv("SPECTRA_HOME", str(tmp_path_factory.mktemp("spectra-home")))
+    monkeypatch.setenv("SPECTRA_BROWSER", "none")  # no browser for each of the many audits
 
 
 @pytest.fixture

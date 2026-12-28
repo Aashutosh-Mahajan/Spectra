@@ -34,7 +34,7 @@ There are three ways to use it:
 2. **Plan.** Every file goes to the lenses that fit it, the riskiest first, in portions that one session can really read. Files that use each other go together, such as a route with its service and its database code. A lens is a way of looking, with its own procedure and its own patterns for each language: injection, access control, secrets and cryptography, files and network, browser side, business logic, reliability, data, infrastructure, build pipeline, AI features, memory safety.
 3. **Hunt.** Several agent sessions work side by side. Each gets its files, the leads of the scan, and the entry points it has to account for: who can call this route, and what protects it?
 4. **Second opinions.** Serious findings go to a new session whose only job is to refute them. So do serious leads that the first reviewer dismissed. `--verify-with codex` gives this step to a different agent.
-5. **Report.** Duplicates are merged and the result is written as HTML, Markdown, JSON and SARIF, and as PDF on request.
+5. **Report.** Duplicates are merged and the result is written as PDF to send to your team, and as HTML, Markdown, JSON and SARIF.
 
 What an agent claims is checked where a program can check it. A finding has to quote the code, and Spectra compares the quote with the file. A session that wants to finish with unread files, undecided leads or unexplained entry points is sent back. Coverage in the report is what Spectra served to the agent, not what the agent says it read.
 
@@ -131,13 +131,13 @@ To start with an old codebase, run `spectra baseline` after the first audit and 
 
 ## Results
 
-Reports are in `.spectra/reports` in your project, which git ignores.
+Reports are in `.spectra/reports` in your project, which git ignores. The PDF, such as `shop-audit-2026-12-28.pdf`, has everything in one file that you can send to your team. It needs Chrome, Edge or Chromium, which prints it unseen. Without one of them, print the HTML report. Builds make a PDF only when you ask with `--output audit.pdf`. A report describes open holes, so send it only to people who should know them.
 
 ```sh
 spectra findings            # the list
 spectra findings F3         # one in full: the code, the path to it, the impact, the fix
-spectra report              # open the HTML report
-spectra report -o audit.pdf # needs Chrome, Edge or Chromium
+spectra report              # open the HTML report and save the PDF
+spectra report -o audit.pdf # the PDF in a place of your choice
 spectra runs                # earlier audits
 ```
 

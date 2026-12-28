@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+from datetime import datetime
 from pathlib import Path
 
 from spectra_audit.core import programs
@@ -23,7 +25,7 @@ class PdfError(RuntimeError):
 def browser() -> str:
     """Path of a Chromium-based browser, or an empty string."""
     if chosen := os.environ.get("SPECTRA_BROWSER"):
-        return chosen
+        return "" if chosen.lower() == "none" else chosen
     places: list[Path] = []
     if sys.platform == "win32":
         for base in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"):
@@ -46,7 +48,21 @@ def need() -> str:
     return program
 
 
-def write(report: Report, target: Path) -> Path:
+def file_name(report: Report) -> str:
+    """A name that still says what it is when the file is sent to somebody."""
+    name = re.sub(r"[^\w.-]+", "-", report.name).strip("-._")[:60] or "project"
+    return f"{name}-audit-{datetime.fromtimestamp(report.started):%Y-%m-%d}.pdf"
+
+
+def beside(report: Report, folder: Path) -> tuple[Path | None, str]:
+    """The PDF that goes with the other reports, or why there is none. An audit never fails because of it."""
+    try:
+        return write(report, folder / file_name(report), 40), ""
+    except (PdfError, OSError) as exc:
+        return None, str(exc)
+
+
+def write(report: Report, target: Path, seconds: int = 90) -> Path:
     """Print the report to ``target``."""
     from spectra_audit.report import html
 
@@ -60,7 +76,7 @@ def write(report: Report, target: Path) -> Path:
                    "--disable-extensions", "--disable-background-networking", f"--user-data-dir={Path(folder, 'profile')}",
                    "--no-pdf-header-footer", f"--print-to-pdf={printed}", page.as_uri()]
         try:
-            subprocess.run(command, capture_output=True, timeout=90, check=False, stdin=subprocess.DEVNULL)
+            subprocess.run(command, capture_output=True, timeout=seconds, check=False, stdin=subprocess.DEVNULL)
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise PdfError(f"{Path(program).name} could not print the report ({type(exc).__name__}).") from None
         if not printed.is_file() or printed.stat().st_size < 1000:

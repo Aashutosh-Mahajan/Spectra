@@ -77,9 +77,10 @@ def findings(
 @project
 @click.pass_obj
 def report(look: Look, run_id: str, targets: tuple[Path, ...], kind: str | None, path: Path) -> None:
-    """Open the last report, or write it in another format."""
+    """Open the last report and save it as PDF, or write it in another format."""
     from spectra_audit import report as reports
     from spectra_audit.cli import show
+    from spectra_audit.report import pdf
 
     root = project_root(path)
     check_targets(targets)
@@ -91,7 +92,12 @@ def report(look: Look, run_id: str, targets: tuple[Path, ...], kind: str | None,
         return
     with closing(last_run(root, run_id)) as store:
         page = reports.write(root, store, ("html",))["html"]
+        shared, problem = pdf.beside(reports.load(store, store.path.parent.name), page.parent)
     look.put(show.place(page))
+    if shared:
+        look.put(show.place(shared))
+    else:
+        look.tell(False, "No PDF", problem)
     if look.live:
         click.launch(page.resolve().as_uri())
 
