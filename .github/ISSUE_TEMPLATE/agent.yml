@@ -1,0 +1,31 @@
+name: Coding agent
+description: Ask for support of another agent, or report one that changed
+labels: [agent support, triage]
+body:
+  - type: input
+    id: agent
+    attributes:
+      label: Which agent, and which version?
+      placeholder: Codex 0.162.1
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is it about?
+      options: [Spectra does not support it yet, It worked before and stopped, Its models are missing or wrong]
+    validations:
+      required: true
+  - type: textarea
+    id: facts
+    attributes:
+      label: What is known about it?
+      description: Links to its documentation. Can it run without a window, where does it register MCP servers, and can its tools be limited?
+    validations:
+      required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Can you help?
+      options:
+        - label: I use this agent and can test a change

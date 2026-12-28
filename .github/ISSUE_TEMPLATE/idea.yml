@@ -1,6 +1,6 @@
 name: Idea
 description: Something Spectra should do
-labels: [enhancement]
+labels: [enhancement, triage]
 body:
   - type: textarea
     id: problem

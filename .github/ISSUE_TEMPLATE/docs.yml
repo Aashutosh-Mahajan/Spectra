@@ -1,0 +1,17 @@
+name: Documentation
+description: Something is missing, wrong or hard to follow
+labels: [documentation, triage]
+body:
+  - type: input
+    id: where
+    attributes:
+      label: Which page or command?
+      placeholder: docs/ci.md, or `spectra audit --help`
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong or unclear, and what would be better?
+    validations:
+      required: true

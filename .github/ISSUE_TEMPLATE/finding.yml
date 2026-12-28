@@ -1,6 +1,6 @@
 name: Missed defect or false alarm
 description: Spectra overlooked something, or reported something that is fine
-labels: [bug]
+labels: [finding, triage]
 body:
   - type: markdown
     attributes:
@@ -16,6 +16,13 @@ body:
     id: example
     attributes:
       label: The smallest example that shows it
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is Spectra wrong here?
+      description: For a missed defect, what an attacker or a bad input can do. For a false alarm, what makes the code safe.
     validations:
       required: true
   - type: input

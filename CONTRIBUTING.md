@@ -6,6 +6,21 @@ Bug reports, ideas and pull requests are welcome.
 
 [Open an issue](https://github.com/Aashutosh-Mahajan/Spectra/issues/new/choose) and add the output of `spectra doctor`. Remove code, keys and findings that others should not see: issues are public. For a weakness in Spectra itself, follow [SECURITY.md](SECURITY.md) instead.
 
+### Labels
+
+The form you choose sets the first labels. Maintainers add the rest.
+
+| Label | Meaning |
+|---|---|
+| `triage` | new, nobody has looked at it yet |
+| `needs info` | waits for an answer from the person who opened it |
+| `bug`, `enhancement`, `documentation` | what kind of change it needs |
+| `finding` | a missed defect, a false alarm or a wrong severity |
+| `agent support` | about one coding agent |
+| `breaking change` | people have to change something when they update |
+| `area: scan`, `area: audit`, `area: agents`, `area: report`, `area: cli`, `area: ci` | the part of Spectra |
+| `good first issue`, `help wanted` | a good place to start |
+
 ## Set up
 
 ```sh
@@ -34,6 +49,7 @@ The tests start real processes and speak real MCP, with a stand-in for the agent
 
 - Talk about larger changes in an issue first.
 - Keep a pull request to one subject and say why the change is needed.
+- Write `Closes #12` in the description when it settles an issue.
 - Add a test that fails without your change.
 - `pytest` and `ruff check .` have to pass. The build repeats them on Windows, macOS and Linux.
 - Change the documents together with the behaviour. `tests/test_docs.py` checks their commands, options, settings and links.

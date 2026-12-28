@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Weakness in Spectra itself
+    url: https://github.com/Aashutosh-Mahajan/Spectra/security/policy
+    about: Do not describe it in a public issue. The security policy says how to report it.
+  - name: Documentation
+    url: https://github.com/Aashutosh-Mahajan/Spectra#readme
+    about: How to install Spectra, connect an agent, run an audit and use it in CI.
