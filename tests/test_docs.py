@@ -1,14 +1,16 @@
 """What the documents say must work: commands, options, settings, examples and links."""
 
+import json
 import re
 import shlex
+import tomllib
 from pathlib import Path
 
 import click
 import pytest
 import yaml
 
-from spectra_audit import skills
+from spectra_audit import __version__, skills
 from spectra_audit.agents.catalog import BUILT_IN
 from spectra_audit.cli.app import cli
 from spectra_audit.core import config
@@ -75,6 +77,16 @@ def test_the_action_is_used_as_it_is_defined():
     steps = [step for block in blocks("yaml") for step in yaml.safe_load(block)]
     ours = [step for step in steps if "Spectra@" in step["uses"]]
     assert len(ours) == 3 and all(set(step["with"]) <= set(action["inputs"]) for step in ours)
+
+
+def test_the_registry_entry_fits_the_package():
+    entry = json.loads((ROOT / "server.json").read_text("utf-8"))
+    package, = entry["packages"]
+    assert entry["version"] == package["version"] == __version__ and len(entry["description"]) <= 100
+    assert f"<!-- mcp-name: {entry['name']} -->" in TEXTS[ROOT / "README.md"]
+    scripts = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["project"]["scripts"]
+    assert package["identifier"] in scripts and [arg["value"] for arg in package["packageArguments"]] == ["mcp"]
+    assert "mcp" in cli.commands
 
 
 def test_every_agent_is_mentioned():

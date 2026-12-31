@@ -60,7 +60,7 @@ The tests start real processes and speak real MCP, with a stand-in for the agent
 
 For maintainers. A version on PyPI cannot be replaced, only followed by a new one.
 
-1. Set the version in `src/spectra_audit/__init__.py` and describe the changes in [CHANGELOG.md](CHANGELOG.md).
+1. Set the version in `src/spectra_audit/__init__.py` and, twice, in `server.json`. Describe the changes in [CHANGELOG.md](CHANGELOG.md).
 2. Push to `main` and wait for the build to pass.
 3. Publish a release on GitHub whose tag is the version with a `v`, such as `v2.0.1`.
 

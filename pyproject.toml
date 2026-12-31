@@ -42,6 +42,7 @@ dev = ["pytest>=8", "ruff>=0.9"]
 
 [project.scripts]
 spectra = "spectra_audit.cli.app:main"
+getspectra = "spectra_audit.cli.app:main"     # so that `uvx getspectra` works
 
 [project.urls]
 Homepage = "https://github.com/Aashutosh-Mahajan/Spectra"

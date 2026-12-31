@@ -1,0 +1,28 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Aashutosh-Mahajan/spectra",
+  "title": "Spectra",
+  "description": "Audit a codebase for security and reliability defects, with checked quotes and second opinions",
+  "version": "2.0.1",
+  "repository": {
+    "url": "https://github.com/Aashutosh-Mahajan/Spectra",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "getspectra",
+      "version": "2.0.1",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
+}

@@ -1,3 +1,5 @@
+<!-- mcp-name: io.github.Aashutosh-Mahajan/spectra -->
+
 <p align="center">
   <img src="https://raw.githubusercontent.com/Aashutosh-Mahajan/Spectra/main/docs/images/banner.png" alt="Spectra: code audits, run by your own agent" width="800">
 </p>
@@ -17,13 +19,19 @@
   <a href="#documentation">Documentation</a>
 </p>
 
-Spectra audits a codebase for security and reliability defects, with the coding agent you already use: Claude Code, Codex, Antigravity and [others](#agents). It is an MCP server and a command line program around it. Spectra plans the audit, serves the code, checks every claim against the files and writes the report. Your agent does the reading.
+AI code reviews can sound certain and be wrong. Spectra makes them show their evidence: every finding has to quote your code, and a new session tries to refute the serious ones before they reach the report.
 
-- **No API key to enter.** Audits run on the plan or the API budget your agent already has.
-- **Claims are checked.** A finding has to quote the code, and Spectra compares the quote with the file.
+It audits a codebase for security and reliability defects with the coding agent you already use: Claude Code, Codex, Antigravity and [others](#agents). Spectra is an MCP server and a command line program around it. It plans the audit, serves the code, checks the quotes and writes the report. Your agent does the reading.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Aashutosh-Mahajan/Spectra/main/docs/images/demo.gif" alt="A short demo: choose an agent, findings arrive, a second session checks them, and a report is written" width="800">
+</p>
+
+- **Claims are checked.** Spectra compares the quote in a finding with the file.
 - **Second opinions.** Serious findings go to a new session whose only job is to refute them.
+- **No API key to enter.** Audits run on the plan or the API budget your agent already has.
 - **A report you can hand over.** One PDF with a summary, every finding, the evidence and the fix.
-- **Useful without an agent.** The static scan takes seconds, costs nothing and fits in any build.
+- **A quick scan for builds.** It needs no agent and costs nothing, but it finds only known patterns. The audit is what reads the logic.
 
 ![The start screen](https://raw.githubusercontent.com/Aashutosh-Mahajan/Spectra/main/docs/images/start.png)
 
@@ -109,6 +117,12 @@ This is the static scan: no key, no cost. A pull request is judged by what it ch
 - The code that a session reads goes to the provider of your agent. The scan sends names and versions of dependencies to [osv.dev](https://osv.dev), unless you add `--offline`. Spectra sends nothing else.
 
 An audit finds defects. It cannot prove that none are left, and results differ between models and between runs.
+
+## Does it find more than a plain prompt?
+
+Not on small projects, as far as we have measured. On a test application of about 1,200 lines, one prompt holding all the code found the same defects as Spectra, for far fewer tokens. The scan without an agent found none of the ten planted defects. We have not measured larger projects yet, where the code no longer fits into one prompt. [The benchmark](bench/README.md) has every number and how to repeat it.
+
+What Spectra adds today is the process: a record of which files were read, checked quotes, second opinions and a report.
 
 ## Documentation
 

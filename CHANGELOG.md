@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 2.0.1
 
 - Spectra is under the [MIT license](LICENSE).
+- The command is also installed as `getspectra`, so `uvx getspectra` runs it without installing.
+- `server.json` describes the MCP server for the MCP registry.
 
 ## 2.0.0
 
